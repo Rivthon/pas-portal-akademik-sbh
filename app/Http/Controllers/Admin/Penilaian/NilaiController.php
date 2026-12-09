@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Krs;
 use App\Models\Mahasiswa;
 use App\Models\ProgramStudi;
+use App\Models\TahunAkademik;
 use Illuminate\Http\Request;
 
 class NilaiController extends Controller
@@ -17,32 +18,37 @@ class NilaiController extends Controller
 
         return view('admin.penilaian.nilai.index', [
             'programStudi' => $programStudi,
+            'tahunAjaran' => TahunAkademik::orderByDesc('ta_id')->get(),
         ]);
     }
 
     public function getMahasiswaByProdiSemester(Request $request)
     {
-        $prodiId = $request->input('jurusan_id');
-        $semester = $request->input('semester');
+        $data = $request->validate([
+            'jurusan_id' => 'required|exists:program_studi,jurusan_id',
+            'semester' => 'nullable|integer|min:1|max:14',
+            'ta_id' => 'nullable|integer|exists:tahun_ajaran,ta_id',
+        ]);
 
-        // Debugging
-        \Log::info("Jurusan ID: {$prodiId}, Semester: {$semester}");
-
-        if (! $prodiId || ! $semester) {
-            return response()->json(['message' => 'Program studi dan semester harus dipilih.'], 400);
-        }
-
-        // Query
-        $mahasiswa = Mahasiswa::where('jurusan_id', $prodiId)
-            ->where('semester', $semester)
-            ->where('status_mhs', 'aktif')
-            ->get(['mahasiswa_id', 'nama']);
+        $mahasiswa = Mahasiswa::where('jurusan_id', $data['jurusan_id'])
+            ->whereHas('krs', function ($query) use ($data) {
+                $query->whereNotNull('krs.khs')->whereRaw("TRIM(krs.khs) != ''")
+                    ->when($data['ta_id'] ?? null, fn ($q, $ta) => $q->where('krs.ta_id', $ta))
+                    ->when($data['semester'] ?? null, fn ($q, $semester) => $q
+                        ->whereHas('kurikulum.mataKuliah', fn ($mk) => $mk->where('smt', $semester)));
+            })
+            ->orderBy('nama')
+            ->get(['mahasiswa_id', 'nama', 'nim']);
 
         return response()->json($mahasiswa);
     }
 
-    public function getKRSByMahasiswa($mahasiswaId)
+    public function getKRSByMahasiswa(Request $request, $mahasiswaId)
     {
+        $data = $request->validate([
+            'ta_id' => 'nullable|integer|exists:tahun_ajaran,ta_id',
+        ]);
+
         try {
             // Validasi input mahasiswaId
             if (! $mahasiswaId || ! is_numeric($mahasiswaId)) {
@@ -57,6 +63,7 @@ class NilaiController extends Controller
                 ->join('matakuliah', 'kurikulum.matakuliah_id', '=', 'matakuliah.matakuliah_id')
                 ->join('tahun_ajaran', 'krs.ta_id', '=', 'tahun_ajaran.ta_id')
                 ->where('krs.mahasiswa_id', $mahasiswaId)
+                ->when($data['ta_id'] ?? null, fn ($query, $ta) => $query->where('krs.ta_id', $ta))
                 ->whereNotNull('krs.khs')
                 ->whereRaw("TRIM(krs.khs) != ''")
                 ->select(
@@ -68,7 +75,8 @@ class NilaiController extends Controller
                     'krs.khs',
                     'krs.akhir',
                     'krs.uas',
-                    'tahun_ajaran.nama as tahun_ajaran'
+                    'tahun_ajaran.nama as tahun_ajaran',
+                    'krs.ta_id'
                 )
                 ->orderBy('matakuliah.smt')
                 ->get()
