@@ -40,8 +40,12 @@ class GradebookKhsSyncServiceTest extends TestCase
 
         $result = (new GradebookKhsSyncService)->componentsForJadwal(new Jadwal, collect([$krs]), collect([$tugas]), $quizList);
 
-        $this->assertSame(['quiz' => 80.0, 'tugas' => 60.0], $result->get(1));
+        $this->assertSame(['quiz' => 80.0, 'quiz_lms' => 80.0, 'tugas' => 60.0], $result->get(1));
         $this->assertEquals(90, $krs->absen);
+
+        $krs->quiz_manual = 0;
+        $result = (new GradebookKhsSyncService)->componentsForJadwal(new Jadwal, collect([$krs]), collect([$tugas]), $quizList);
+        $this->assertSame(['quiz' => 0, 'quiz_lms' => 80.0, 'tugas' => 60.0], $result->get(1));
     }
 
     public function test_gradebook_is_normalized_before_khs_weight_is_applied(): void

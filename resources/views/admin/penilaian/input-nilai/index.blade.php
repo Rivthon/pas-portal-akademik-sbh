@@ -440,6 +440,7 @@
 
 @push('script')
 <script src="{{ asset('js/grading-weights.js') }}" defer></script>
+<script src="{{ asset('js/quiz-grade-input.js') }}" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Step indicator logic
@@ -630,7 +631,7 @@ $(document).ready(function () {
         const uts = parseFloat($row.find('input[name^="uts"]').val()) || 0;
         const uas = parseFloat($row.find('input[name^="uas"]').val()) || 0;
         const tugas = parseFloat($row.find('input[name^="tugas"]').val()) || 0;
-        const absensi = parseFloat($row.find('input[name^="absensi"]').val()) || 0;
+        const absensi = parseFloat($row.find('input[name^="absensi"], input[data-quiz-field]').val()) || 0;
         const praktik = parseFloat($row.find('input[name^="praktik"]').val()) || 0;
 
         const nilaiAkhir = (
@@ -895,8 +896,8 @@ $(document).ready(function () {
                                 min="0" max="100">
                         </td>
                         <td>
-                            <input type="number" step="0.01" name="absensi[${mhs.mahasiswa_id}]"
-                                class="form-control form-control-sm komponen-nilai" value="${(currentKonfigurasi.mode_quiz ? mhs.quiz : mhs.absen) ?? ''}" ${currentKonfigurasi.mode_quiz ? 'readonly' : ''}
+                            <input type="number" step="0.01" ${currentKonfigurasi.mode_quiz ? `data-quiz-field="quiz[${mhs.mahasiswa_id}]" title="Otomatis dari LMS. Edit untuk koreksi, kosongkan untuk kembali otomatis."` : `name="absensi[${mhs.mahasiswa_id}]"`}
+                                class="form-control form-control-sm komponen-nilai" value="${(currentKonfigurasi.mode_quiz ? mhs.quiz : mhs.absen) ?? ''}"
                                 min="0" max="100">
                         </td>
                         <td>
@@ -1028,6 +1029,9 @@ $(document).ready(function () {
             });
 
             if (response.success) {
+                form.querySelectorAll('input[data-quiz-field][name]').forEach(input => {
+                    input.dataset.quizApplied = 'true';
+                });
                 if (typeof toastr !== 'undefined') {
                     toastr.success(response.message, 'Berhasil!', { timeOut: 3000, progressBar: true });
                 } else {

@@ -200,6 +200,7 @@
     {{-- @include('components.notification') --}}
     @stack('script')
     <script src="{{ asset('js/grading-weights.js') }}" defer></script>
+    <script src="{{ asset('js/quiz-grade-input.js') }}" defer></script>
     <script>
          $(document).ready(function () {
             $('#searchPraktik').on('keyup', function () {
@@ -769,7 +770,7 @@
         const uts = parseFloat($(`input[name="uts[${mahasiswaId}]"]`).val()) || 0;
         const uas = parseFloat($(`input[name="uas[${mahasiswaId}]"]`).val()) || 0;
         const tugas = parseFloat($(`input[name="tugas[${mahasiswaId}]"]`).val()) || 0;
-        const absensi = parseFloat($(`input[name="absensi[${mahasiswaId}]"]`).val()) || 0;
+        const absensi = parseFloat($(`input[name="absensi[${mahasiswaId}]"], input[data-quiz-field="quiz[${mahasiswaId}]"]`).val()) || 0;
         const praktik = parseFloat($(`input[name="praktik[${mahasiswaId}]"]`).val()) || 0;
 
         // Hitung nilai akhir dengan membagi persen dengan 100
@@ -1013,7 +1014,7 @@
                                     </td>
                                     <td><input type="number" step="0.01" name="uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.uas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td><input type="number" step="0.01" name="tugas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.tugas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
-                                    <td><input type="number" step="0.01" name="absensi[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${(konfigurasiNilai.mode_quiz ? mhs.quiz : mhs.absen) ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100" ${konfigurasiNilai.mode_quiz ? 'readonly' : ''}></td>
+                                    <td><input type="number" step="0.01" ${konfigurasiNilai.mode_quiz ? `data-quiz-field="quiz[${mhs.mahasiswa_id}]" title="Otomatis dari LMS. Edit untuk koreksi, kosongkan untuk kembali otomatis."` : `name="absensi[${mhs.mahasiswa_id}]"`} class="form-control form-control-sm nilai-input text-center" value="${(konfigurasiNilai.mode_quiz ? mhs.quiz : mhs.absen) ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td><input type="number" step="0.01" name="praktik[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.praktik ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td class="text-center align-middle">
                                         <input type="text" name="akhir[${mhs.mahasiswa_id}]" class="form-control form-control-sm text-center fw-bold bg-transparent border-0 akhir-input" id="akhir-${mhs.mahasiswa_id}" readonly>
@@ -1156,6 +1157,9 @@
                     const data = await response.json();
 
                     if (response.ok && data.success) {
+                        form.querySelectorAll('input[data-quiz-field][name]').forEach(input => {
+                            input.dataset.quizApplied = 'true';
+                        });
                         if (typeof Swal !== 'undefined') {
                             Swal.fire({ title: 'Berhasil!', text: data.message || "Data berhasil disimpan!", icon: 'success', timer: 2000, showConfirmButton: false });
                         } else {

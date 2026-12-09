@@ -316,6 +316,8 @@ class InputNilaiController extends Controller
             'tugas.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'absensi' => ['nullable', 'array'],
             'absensi.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'quiz' => ['nullable', 'array'],
+            'quiz.*' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
             'praktik' => ['nullable', 'array'],
             'praktik.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'nilai_akhir' => ['nullable', 'array'],
@@ -326,6 +328,7 @@ class InputNilaiController extends Controller
         $uas = $request->input('uas', []);
         $tugas = $request->input('tugas', []);
         $absensi = $request->input('absensi', []);
+        $quiz = $request->input('quiz', []);
         $praktik = $request->input('praktik', []);
         $nilaiAkhirInput = $request->input('nilai_akhir', []);
         $krsIds = $request->input('krs_id', []);
@@ -402,7 +405,12 @@ class InputNilaiController extends Controller
                 $nilaiUTS = floatval($uts[$mahasiswaId] ?? 0);
                 $nilaiUAS = floatval($uas[$mahasiswaId] ?? 0);
                 $nilaiTugas = floatval($tugas[$mahasiswaId] ?? $component['tugas'] ?? 0);
-                $nilaiAbsensi = $modeQuiz ? $component['quiz'] : floatval($absensi[$mahasiswaId] ?? 0);
+                $quizManual = array_key_exists($mahasiswaId, $quiz)
+                    ? ($quiz[$mahasiswaId] === '' ? null : $quiz[$mahasiswaId])
+                    : $krs->quiz_manual;
+                $nilaiAbsensi = $modeQuiz
+                    ? ($quizManual ?? $component['quiz_lms'])
+                    : floatval($absensi[$mahasiswaId] ?? 0);
                 $nilaiPraktik = floatval($praktik[$mahasiswaId] ?? 0);
 
                 // Nilai hasil bobot tetap dihitung sebagai nilai bawaan.
@@ -439,6 +447,7 @@ class InputNilaiController extends Controller
                 }
                 if ($modeQuiz) {
                     $updateData['quiz'] = $nilaiAbsensi;
+                    $updateData['quiz_manual'] = $quizManual;
                 } elseif ($hasAbsen) {
                     $updateData['absen'] = $nilaiAbsensi;
                 }

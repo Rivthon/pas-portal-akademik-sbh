@@ -155,7 +155,7 @@ class ModulAkademikController extends Controller
                         ->orWhereRaw('LOWER(mahasiswa.kelas) != ?', ['karyawan']);
                 })
             )
-            ->select('mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.tugas', 'krs.absen', 'krs.quiz', 'krs.praktik', 'krs.jenis_kelas', 'mahasiswa.kelas')
+            ->select('mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.tugas', 'krs.absen', 'krs.quiz', 'krs.quiz_manual', 'krs.praktik', 'krs.jenis_kelas', 'mahasiswa.kelas')
             ->distinct()
             ->orderBy('mahasiswa.nim', 'asc')
             ->get()->filter(fn ($row) => KrsClassResolver::forKrs($row, $row) === KrsClassResolver::normalize($jadwal->jenis_kelas))->values();
@@ -287,6 +287,8 @@ class ModulAkademikController extends Controller
             'jadwal_id' => ['required', 'exists:jadwal,id'],
             'krs_id' => ['required', 'array', 'min:1'],
             'krs_id.*' => ['required', 'integer'],
+            'quiz' => ['nullable', 'array'],
+            'quiz.*' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
         ]);
 
         $dosen = auth('dosen')->user();
@@ -325,6 +327,7 @@ class ModulAkademikController extends Controller
         $uas = $request->input('uas', []);
         $tugas = $request->input('tugas', []);
         $absensi = $request->input('absensi', []);
+        $quiz = $request->input('quiz', []);
         $praktik = $request->input('praktik', []);
         $krsIds = $request->input('krs_id', []);
 
@@ -364,6 +367,7 @@ class ModulAkademikController extends Controller
                 $uas,
                 $tugas,
                 $absensi,
+                $quiz,
                 $praktik,
                 $bobotUTS,
                 $bobotUAS,
@@ -404,7 +408,12 @@ class ModulAkademikController extends Controller
                     $nilaiUAS = $uas[$mahasiswaId] ?? 0;
                     $component = $components->get($krs->krs_id, []);
                     $nilaiTugas = $tugas[$mahasiswaId] ?? ($component['tugas'] ?? 0);
-                    $nilaiAbsensi = $modeQuiz ? ($component['quiz'] ?? null) : ($absensi[$mahasiswaId] ?? 0);
+                    $quizManual = array_key_exists($mahasiswaId, $quiz)
+                        ? ($quiz[$mahasiswaId] === '' ? null : $quiz[$mahasiswaId])
+                        : $krs->quiz_manual;
+                    $nilaiAbsensi = $modeQuiz
+                        ? ($quizManual ?? ($component['quiz_lms'] ?? null))
+                        : ($absensi[$mahasiswaId] ?? 0);
                     $nilaiPraktik = $praktik[$mahasiswaId] ?? 0;
 
                     // Hitung nilai akhir otomatis
@@ -428,6 +437,7 @@ class ModulAkademikController extends Controller
                         'khs' => $nilaiKhs,
                         'tugas' => $nilaiTugas,
                         ($modeQuiz ? 'quiz' : 'absen') => $nilaiAbsensi,
+                        ...($modeQuiz ? ['quiz_manual' => $quizManual] : []),
                         'praktik' => $nilaiPraktik,
                         'updated_at' => now(),
                     ]);

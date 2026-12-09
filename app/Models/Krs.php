@@ -46,6 +46,7 @@ class Krs extends Model
         'tugas',
         'absen',
         'quiz',
+        'quiz_manual',
         'praktik',
     ];
 

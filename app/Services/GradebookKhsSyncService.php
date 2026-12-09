@@ -70,7 +70,8 @@ class GradebookKhsSyncService
                 foreach ($pesertaKrs as $krs) {
                     $nilai = $components->get($krs->krs_id);
                     if ($nilai !== null) {
-                        $krs->update(['quiz' => $nilai['quiz'], 'tugas' => $nilai['tugas']]);
+                        $krs->update(['tugas' => $nilai['tugas']]);
+                        Krs::whereKey($krs->krs_id)->whereNull('quiz_manual')->update(['quiz' => $nilai['quiz_lms']]);
                     }
                 }
             });
@@ -211,8 +212,11 @@ class GradebookKhsSyncService
                 $nilaiTugas = null;
             }
 
+            $nilaiQuizLms = $maksQuiz > 0 ? $this->normalizedScore($poinQuiz, $maksQuiz) : null;
+
             return [$krs->krs_id => [
-                'quiz' => $maksQuiz > 0 ? $this->normalizedScore($poinQuiz, $maksQuiz) : null,
+                'quiz' => $krs->quiz_manual ?? $nilaiQuizLms,
+                'quiz_lms' => $nilaiQuizLms,
                 'tugas' => $nilaiTugas,
             ]];
         });
