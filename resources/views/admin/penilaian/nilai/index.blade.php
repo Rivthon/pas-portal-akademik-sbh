@@ -60,12 +60,12 @@
     <div class="mb-4">
         <h4 class="fw-bold mb-1">Transkrip Nilai Mahasiswa</h4>
         <p class="text-muted mb-0" style="font-size: .875rem;">
-            Pilih program studi, tahun akademik, dan mahasiswa. Filter semester membantu mencari mahasiswa berdasarkan semester mata kuliah yang pernah diambil.
+            Pilih program studi dan mahasiswa. Tahun akademik menjadi batas akhir untuk menampilkan seluruh riwayat nilai yang sudah diterbitkan BAAK.
         </p>
     </div>
     <div class="filter-card mb-4">
         <div class="row g-3">
-            <div class="col-sm-6 col-xl-3">
+            <div class="col-md-4">
                 <label for="program-studi">Program Studi</label>
                 <select id="program-studi" class="form-select">
                     <option value="">-- Pilih Program Studi --</option>
@@ -74,8 +74,8 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-sm-6 col-xl-3">
-                <label for="tahun-akademik">Tahun Akademik</label>
+            <div class="col-md-4">
+                <label for="tahun-akademik">Sampai Tahun Akademik</label>
                 <select id="tahun-akademik" class="form-select">
                     <option value="">Semua Tahun Akademik</option>
                     @foreach ($tahunAjaran as $ta)
@@ -83,16 +83,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-sm-6 col-xl-3">
-                <label for="semester">Semester Mata Kuliah</label>
-                <select id="semester" class="form-select">
-                    <option value="">Semua Semester</option>
-                    @for ($i = 1; $i <= 8; $i++)
-                    <option value="{{ $i }}">Semester {{ $i }}</option>
-                    @endfor
-                </select>
-            </div>
-            <div class="col-sm-6 col-xl-3">
+            <div class="col-md-4">
                 <label for="mahasiswa">Pilih Mahasiswa</label>
                 <select id="mahasiswa" class="form-select" disabled>
                     <option value="">-- Pilih Mahasiswa --</option>
@@ -132,7 +123,6 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
     const programStudiSelect = document.getElementById('program-studi');
-    const semesterSelect = document.getElementById('semester');
     const tahunAkademikSelect = document.getElementById('tahun-akademik');
     const mahasiswaSelect = document.getElementById('mahasiswa');
     const krsTable = document.getElementById('krs-table');
@@ -162,13 +152,12 @@
         mahasiswaSelect.innerHTML = '<option value="">-- Pilih Mahasiswa --</option>';
         mahasiswaSelect.disabled = true;
         const prodiId = programStudiSelect.value; // ID Program Studi
-        const semester = semesterSelect.value; // Semester yang dipilih
 
         if (!prodiId) {
             return;
         }
 
-        const query = new URLSearchParams({jurusan_id: prodiId, semester, ta_id: tahunAkademikSelect.value});
+        const query = new URLSearchParams({jurusan_id: prodiId, ta_id: tahunAkademikSelect.value});
         const url = `{{ route('admin.nilai.mahasiswa-by-prodi-semester') }}?${query}`;
         fetchData(
             url,
@@ -233,7 +222,7 @@ const fetchKRS = async () => {
         krsTableBody.innerHTML = ''; // Bersihkan tabel sebelumnya
 
         if (data.status === "success" && data.data) {
-            document.getElementById('transkrip-periode').textContent = tahunAkademikSelect.selectedOptions[0].textContent.trim();
+            document.getElementById('transkrip-periode').textContent = (taId ? 'Sampai ' : '') + tahunAkademikSelect.selectedOptions[0].textContent.trim();
             document.getElementById('krs-table-container').style.display = 'block';
             krsTableBody.innerHTML = '';
 
@@ -305,8 +294,6 @@ const fetchKRS = async () => {
                 `;
                 krsTableBody.appendChild(totalRow);
 
-                if (taId) return; // IPK dan predikat hanya untuk tampilan kumulatif.
-
                 // Hitung IPK kumulatif
                 const ipk = totalSksAll ? totalSksAngkaAll / totalSksAll : 0;
                 const ipkRow = document.createElement('tr');
@@ -352,7 +339,6 @@ const fetchKRS = async () => {
 
 // Event listeners
 programStudiSelect.addEventListener('change', fetchMahasiswa);
-semesterSelect.addEventListener('change', fetchMahasiswa);
 tahunAkademikSelect.addEventListener('change', fetchMahasiswa);
 mahasiswaSelect.addEventListener('change', fetchKRS);
 });

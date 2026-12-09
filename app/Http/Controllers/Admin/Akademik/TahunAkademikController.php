@@ -118,6 +118,7 @@ class TahunAkademikController extends Controller
         // Aktifkan status tahun ajaran yang dipilih
         $tahunAjaran = TahunAkademik::findOrFail($id);
         $tahunAjaran->status_ta = 1;
+        $tahunAjaran->quiz_grading_enabled = true;
         $tahunAjaran->save();
 
         activity_log('ubah_tahun_ajaran_aktif', 'Admin mengaktifkan tahun ajaran: '.$tahunAjaran->nama);

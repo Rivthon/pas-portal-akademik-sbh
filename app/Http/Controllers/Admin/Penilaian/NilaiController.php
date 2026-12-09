@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Penilaian;
 
 use App\Http\Controllers\Controller;
+use App\Models\KhsPublication;
 use App\Models\Krs;
 use App\Models\Mahasiswa;
 use App\Models\ProgramStudi;
@@ -18,7 +19,7 @@ class NilaiController extends Controller
 
         return view('admin.penilaian.nilai.index', [
             'programStudi' => $programStudi,
-            'tahunAjaran' => TahunAkademik::orderByDesc('ta_id')->get(),
+            'tahunAjaran' => $this->periodeAkademik()->reverse()->values(),
         ]);
     }
 
@@ -30,10 +31,12 @@ class NilaiController extends Controller
             'ta_id' => 'nullable|integer|exists:tahun_ajaran,ta_id',
         ]);
 
+        $periode = $this->periodeSampai(isset($data['ta_id']) ? (int) $data['ta_id'] : null);
         $mahasiswa = Mahasiswa::where('jurusan_id', $data['jurusan_id'])
-            ->whereHas('krs', function ($query) use ($data) {
+            ->whereHas('krs', function ($query) use ($data, $periode) {
                 $query->whereNotNull('krs.khs')->whereRaw("TRIM(krs.khs) != ''")
-                    ->when($data['ta_id'] ?? null, fn ($q, $ta) => $q->where('krs.ta_id', $ta))
+                    ->whereIn('krs.ta_id', KhsPublication::query()->select('ta_id')
+                        ->where('program_studi_id', $data['jurusan_id'])->whereIn('ta_id', $periode))
                     ->when($data['semester'] ?? null, fn ($q, $semester) => $q
                         ->whereHas('kurikulum.mataKuliah', fn ($mk) => $mk->where('smt', $semester)));
             })
@@ -58,35 +61,34 @@ class NilaiController extends Controller
                 ], 400);
             }
 
-            // Query untuk mendapatkan data KRS dengan join
-            $krsData = Krs::join('kurikulum', 'krs.kurikulum_id', '=', 'kurikulum.kurikulum_id')
-                ->join('matakuliah', 'kurikulum.matakuliah_id', '=', 'matakuliah.matakuliah_id')
-                ->join('tahun_ajaran', 'krs.ta_id', '=', 'tahun_ajaran.ta_id')
+            $mahasiswa = Mahasiswa::find($mahasiswaId);
+            $krs = $mahasiswa ? Krs::with(['kurikulum.mataKuliah', 'tahunAjaran'])
                 ->where('krs.mahasiswa_id', $mahasiswaId)
-                ->when($data['ta_id'] ?? null, fn ($query, $ta) => $query->where('krs.ta_id', $ta))
+                ->whereIn('krs.ta_id', $this->periodeSampai(isset($data['ta_id']) ? (int) $data['ta_id'] : null))
                 ->whereNotNull('krs.khs')
                 ->whereRaw("TRIM(krs.khs) != ''")
-                ->select(
-                    // 'matakuliah.semester',
-                    'matakuliah.smt as semester',
-                    'matakuliah.sks as sks',
-                    'matakuliah.nama as nama_mata_kuliah',
-                    'matakuliah.matakuliah_id as kode_mk',
-                    'krs.khs',
-                    'krs.akhir',
-                    'krs.uas',
-                    'tahun_ajaran.nama as tahun_ajaran',
-                    'krs.ta_id'
-                )
-                ->orderBy('matakuliah.smt')
-                ->get()
-                ->groupBy('semester'); // <--- ini kuncinya
+                ->get() : collect();
+
+            $krsData = ($mahasiswa ? KhsPublication::filterPublishedKrs($krs, $mahasiswa) : $krs)
+                ->filter(fn (Krs $item) => $item->kurikulum?->mataKuliah !== null)
+                ->map(fn (Krs $item) => [
+                    'semester' => $item->kurikulum->mataKuliah->smt,
+                    'sks' => $item->kurikulum->mataKuliah->sks,
+                    'nama_mata_kuliah' => $item->kurikulum->mataKuliah->nama,
+                    'kode_mk' => $item->kurikulum->mataKuliah->matakuliah_id,
+                    'khs' => $item->khs,
+                    'akhir' => $item->akhir,
+                    'uas' => $item->uas,
+                    'tahun_ajaran' => $item->tahunAjaran?->nama,
+                    'ta_id' => $item->ta_id,
+                ])
+                ->sortBy('semester', SORT_NUMERIC)->groupBy('semester');
 
             // Cek apakah data ditemukan
             if ($krsData->isEmpty()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Data KRS tidak ditemukan untuk mahasiswa ini.',
+                    'message' => 'Belum ada nilai yang diterbitkan BAAK sampai periode ini.',
                 ], 404);
             }
 
@@ -106,5 +108,25 @@ class NilaiController extends Controller
                 'message' => 'Terjadi kesalahan saat mengambil data KRS.',
             ], 500);
         }
+    }
+
+    private function periodeAkademik(): \Illuminate\Support\Collection
+    {
+        return TahunAkademik::all()->sortBy([
+            fn ($a, $b) => strcmp(str_replace('/', '-', $a->nama), str_replace('/', '-', $b->nama)),
+            fn ($a, $b) => (strtolower($a->semester) === 'genap') <=> (strtolower($b->semester) === 'genap'),
+            ['ta_id', 'asc'],
+        ])->values();
+    }
+
+    private function periodeSampai(?int $taId): array
+    {
+        $periode = $this->periodeAkademik();
+        if ($taId !== null) {
+            $index = $periode->search(fn ($ta) => (int) $ta->ta_id === $taId);
+            $periode = $index === false ? collect() : $periode->take($index + 1);
+        }
+
+        return $periode->pluck('ta_id')->all();
     }
 }

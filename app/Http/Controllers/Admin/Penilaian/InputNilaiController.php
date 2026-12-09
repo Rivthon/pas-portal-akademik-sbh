@@ -10,6 +10,8 @@ use App\Models\Mahasiswa;
 use App\Models\Matakuliah;
 use App\Models\ProgramStudi;
 use App\Models\TahunAkademik;
+use App\Services\GradebookKhsSyncService;
+use App\Support\GradingWeights;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -51,15 +53,7 @@ class InputNilaiController extends Controller
      */
     public function saveBobotNilai(Request $request)
     {
-        $request->validate([
-            'program_studi_id' => 'required',
-            'matakuliah_id' => 'required',
-            'persen_tugas' => 'required|numeric|min:0|max:100',
-            'persen_uts' => 'required|numeric|min:0|max:100',
-            'persen_uas' => 'required|numeric|min:0|max:100',
-            'persen_absen' => 'required|numeric|min:0|max:100',
-            'persen_praktik' => 'nullable|numeric|min:0|max:100',
-        ]);
+        GradingWeights::validate($request);
 
         try {
             if (Schema::hasTable('bobot_nilai')) {
@@ -93,7 +87,7 @@ class InputNilaiController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan: '.$e->getMessage(),
+                'message' => 'Bobot penilaian belum tersimpan. Silakan coba kembali atau hubungi administrator.',
             ], 500);
         }
     }
@@ -109,7 +103,7 @@ class InputNilaiController extends Controller
             $hasAbsen = Schema::hasColumn('krs', 'absen');
             $hasPraktik = Schema::hasColumn('krs', 'praktik');
 
-            $selectCols = ['mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir'];
+            $selectCols = ['mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.quiz'];
             if ($hasTugas) {
                 $selectCols[] = 'krs.tugas';
             }
@@ -133,6 +127,18 @@ class InputNilaiController extends Controller
 
             if ($mahasiswa->isEmpty()) {
                 return response()->json(['message' => 'Tidak ada mahasiswa untuk mata kuliah ini'], 404);
+            }
+
+            $sync = app(GradebookKhsSyncService::class);
+            $modeQuiz = $sync->isQuizPeriod((int) $tahunAjaranId);
+            $components = $sync->inputComponents(Krs::with('mahasiswa')->whereIn('krs_id', $mahasiswa->pluck('krs_id'))->get());
+            foreach ($mahasiswa as $row) {
+                $component = $components->get($row->krs_id);
+                $row->grade_locked = ($component['locked'] ?? false) || ($modeQuiz && ! $component);
+                if ($modeQuiz && ! $row->grade_locked) {
+                    $row->tugas = $component['tugas'];
+                    $row->quiz = $component['quiz'];
+                }
             }
 
             // 2. Ambil model mata kuliah
@@ -185,6 +191,7 @@ class InputNilaiController extends Controller
                 'konfigurasi' => [
                     'bobot' => $bobot,
                     'bobot_source' => $bobotSource,
+                    'mode_quiz' => $modeQuiz,
                     'program_studi_id' => $programStudi->jurusan_id,
                     'matakuliah_id' => $matakuliahId,
                     'mutu' => $mutu,
@@ -213,7 +220,7 @@ class InputNilaiController extends Controller
             $hasAbsen = Schema::hasColumn('krs', 'absen');
             $hasPraktik = Schema::hasColumn('krs', 'praktik');
 
-            $selectCols = ['mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir'];
+            $selectCols = ['mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.quiz'];
             if ($hasTugas) {
                 $selectCols[] = 'krs.tugas';
             }
@@ -265,6 +272,7 @@ class InputNilaiController extends Controller
             $konfigurasi = [
                 'bobot' => $bobot,
                 'bobot_source' => $bobotSource,
+                'mode_quiz' => app(GradebookKhsSyncService::class)->isQuizPeriod((int) $tahunAjaranId),
             ];
 
             if ($format === 'excel') {
@@ -354,9 +362,18 @@ class InputNilaiController extends Controller
             $hasAbsen = Schema::hasColumn('krs', 'absen');
             $hasPraktik = Schema::hasColumn('krs', 'praktik');
 
+            $records = Krs::with(['kurikulum.mataKuliah', 'mahasiswa'])->whereIn('krs_id', array_values($krsIds))->get()->keyBy('krs_id');
+            $sync = app(GradebookKhsSyncService::class);
+            $components = $sync->inputComponents($records);
+            $quizPeriods = $records->pluck('ta_id')->unique()->filter(fn ($ta) => $sync->isQuizPeriod((int) $ta));
             foreach ($krsIds as $mahasiswaId => $krsId) {
-                $krs = Krs::with('kurikulum.mataKuliah')->find($krsId);
-                if (! $krs || ! $krs->kurikulum || ! $krs->kurikulum->mataKuliah) {
+                $krs = $records->get($krsId);
+                if (! $krs || (int) $krs->mahasiswa_id !== (int) $mahasiswaId || ! $krs->kurikulum?->mataKuliah) {
+                    continue;
+                }
+                $modeQuiz = $quizPeriods->contains($krs->ta_id);
+                $component = $components->get($krs->krs_id);
+                if (($component['locked'] ?? false) || ($modeQuiz && ! $component)) {
                     continue;
                 }
 
@@ -384,8 +401,8 @@ class InputNilaiController extends Controller
                 // Ambil nilai input
                 $nilaiUTS = floatval($uts[$mahasiswaId] ?? 0);
                 $nilaiUAS = floatval($uas[$mahasiswaId] ?? 0);
-                $nilaiTugas = floatval($tugas[$mahasiswaId] ?? 0);
-                $nilaiAbsensi = floatval($absensi[$mahasiswaId] ?? 0);
+                $nilaiTugas = floatval($tugas[$mahasiswaId] ?? $component['tugas'] ?? 0);
+                $nilaiAbsensi = $modeQuiz ? $component['quiz'] : floatval($absensi[$mahasiswaId] ?? 0);
                 $nilaiPraktik = floatval($praktik[$mahasiswaId] ?? 0);
 
                 // Nilai hasil bobot tetap dihitung sebagai nilai bawaan.
@@ -400,7 +417,7 @@ class InputNilaiController extends Controller
 
                 // Jika Absolute diedit, simpan nilai manual tersebut.
                 // Pemeriksaan eksplisit diperlukan agar angka 0 tetap dianggap input yang sah.
-                $nilaiAkhirManual = $nilaiAkhirInput[$mahasiswaId] ?? null;
+                $nilaiAkhirManual = $modeQuiz ? null : ($nilaiAkhirInput[$mahasiswaId] ?? null);
                 $nilaiAkhir = $nilaiAkhirManual !== null && $nilaiAkhirManual !== ''
                     ? round((float) $nilaiAkhirManual, 2)
                     : $nilaiAkhirOtomatis;
@@ -420,7 +437,9 @@ class InputNilaiController extends Controller
                 if ($hasTugas) {
                     $updateData['tugas'] = $nilaiTugas;
                 }
-                if ($hasAbsen) {
+                if ($modeQuiz) {
+                    $updateData['quiz'] = $nilaiAbsensi;
+                } elseif ($hasAbsen) {
                     $updateData['absen'] = $nilaiAbsensi;
                 }
                 if ($hasPraktik) {

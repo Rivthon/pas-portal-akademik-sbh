@@ -14,8 +14,8 @@
             <form action="{{ route('dosen.lms.gradebook.sync-khs', $jadwal) }}" method="POST">
                 @csrf
                 <button type="submit" class="btn btn-sm btn-primary"
-                        onclick="return confirm('Sinkronkan persentase Gradebook hanya ke komponen Tugas pada Input Nilai? Nilai akhir dan huruf mutu tidak akan dihitung.')">
-                    <i class="bx bx-sync me-1"></i>Sinkronkan Nilai Tugas
+                        onclick="return confirm('Sinkronkan nilai LMS ke Input Nilai? Nilai akhir dan huruf mutu tidak akan berubah sampai nilai disimpan.')">
+                    <i class="bx bx-sync me-1"></i>Sinkronkan Nilai LMS
                 </button>
             </form>
             <a href="{{ route('dosen.lms.gradebook.excel', $jadwal) }}" class="btn btn-sm btn-success"><i class="bx bx-spreadsheet me-1"></i>Excel</a>
@@ -42,7 +42,7 @@
                 &bull; {{ jenis_kelas_label($jadwal->jenis_kelas ?? '-') }}
             </p>
             <p class="mb-0 text-white-50">Nilai kosong atau tugas yang belum dikumpulkan dihitung 0 pada persentase sementara.</p>
-            <p class="mb-0 mt-1 text-white-50"><i class="bx bx-link-alt me-1"></i>Persentase Gradebook otomatis menjadi nilai komponen Tugas KHS; bobot tugas diterapkan saat menghitung nilai akhir.</p>
+            <p class="mb-0 mt-1 text-white-50"><i class="bx bx-link-alt me-1"></i>Pada periode dengan penilaian Quiz, LMS mengisi komponen Tugas dan Quiz secara terpisah. Bobot diterapkan saat menyimpan nilai akhir.</p>
         </div>
     </div>
 

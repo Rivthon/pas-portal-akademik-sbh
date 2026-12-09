@@ -230,7 +230,7 @@ class LmsDosenController extends Controller
 
         return back()->with(
             'success',
-            'Gradebook berhasil disinkronkan ke komponen Tugas KHS untuk '
+            'Gradebook berhasil disinkronkan ke '.(!empty($result['mode_quiz']) ? 'komponen Tugas dan Quiz' : 'komponen Tugas').' untuk '
             .$result['synced'].' mahasiswa. Bobot tugas: '
             .number_format((float) $result['bobot_tugas'], 0).'%.'
         );

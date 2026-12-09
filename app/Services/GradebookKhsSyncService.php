@@ -8,7 +8,9 @@ use App\Models\KhsPublication;
 use App\Models\Krs;
 use App\Models\LmsQuiz;
 use App\Models\LmsTugas;
+use App\Models\TahunAkademik;
 use App\Support\KrsClassResolver;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -62,6 +64,26 @@ class GradebookKhsSyncService
             ->keyBy(fn ($item) => $item->mahasiswa_id.'-'.$item->tugas_id);
         $attemptQuiz = $quizList->flatMap->attempts
             ->keyBy(fn ($item) => $item->mahasiswa_id.'-'.$item->quiz_id);
+        if ($this->isQuizPeriod((int) $jadwal->ta_id)) {
+            $components = $this->componentsForJadwal($jadwal, $pesertaKrs, $tugasList, $quizList);
+            DB::transaction(function () use ($pesertaKrs, $components) {
+                foreach ($pesertaKrs as $krs) {
+                    $nilai = $components->get($krs->krs_id);
+                    if ($nilai !== null) {
+                        $krs->update(['quiz' => $nilai['quiz'], 'tugas' => $nilai['tugas']]);
+                    }
+                }
+            });
+
+            return [
+                'synced' => $components->count(),
+                'total_maksimal' => $totalMaksimal,
+                'bobot_tugas' => $weights['tugas'],
+                'mode_quiz' => true,
+                'reason' => $components->isEmpty() ? 'Belum ada peserta yang bisa disinkronkan.' : null,
+            ];
+        }
+
         DB::transaction(function () use (
             $pesertaKrs, $tugasList, $quizList, $pengumpulan, $attemptQuiz
         ) {
@@ -104,6 +126,96 @@ class GradebookKhsSyncService
             'bobot_tugas' => $weights['tugas'],
             'reason' => null,
         ];
+    }
+
+    public function isQuizPeriod(int $taId): bool
+    {
+        return TahunAkademik::whereKey($taId)->where('quiz_grading_enabled', true)->exists();
+    }
+
+    /**
+     * Nilai Quiz dihitung dari kuis yang telah dinilai untuk mahasiswa tersebut.
+     * Data publikasi memakai komponen tersimpan, bukan skor LMS yang dapat berubah.
+     */
+    public function inputComponents(Collection $krsItems): Collection
+    {
+        $result = collect();
+        foreach ($krsItems->groupBy('ta_id') as $taId => $items) {
+            $modeQuiz = $this->isQuizPeriod((int) $taId);
+            $jadwals = Jadwal::with('kurikulum.mataKuliah')
+                ->where('ta_id', $taId)->whereIn('kurikulum_id', $items->pluck('kurikulum_id')->unique())
+                ->orderBy('id')->get()->groupBy('kurikulum_id');
+
+            foreach ($items->groupBy('kurikulum_id') as $kurikulumId => $courseItems) {
+                $unmatched = $courseItems->keyBy('krs_id');
+                foreach ($jadwals->get($kurikulumId, collect()) as $jadwal) {
+                    $peserta = $unmatched->filter(fn (Krs $krs) => KrsClassResolver::matches($krs, $jadwal, $krs->mahasiswa));
+                    if ($peserta->isEmpty()) {
+                        continue;
+                    }
+                    $unmatched = $unmatched->except($peserta->keys()->all());
+                    if (KhsPublication::coversJadwal($jadwal)) {
+                        $peserta->each(fn (Krs $krs) => $result->put($krs->krs_id, ['locked' => true]));
+                        continue;
+                    }
+                    if (! $modeQuiz) {
+                        continue;
+                    }
+                    foreach ($this->componentsForJadwal($jadwal, $peserta) as $id => $component) {
+                        $result->put($id, $component + ['locked' => false]);
+                    }
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    public function componentsForJadwal(
+        Jadwal $jadwal, Collection $peserta, ?Collection $tugasList = null, ?Collection $quizList = null
+    ): Collection {
+        $tugasList ??= LmsTugas::where('jadwal_id', $jadwal->id)->with(['pengumpulan', 'targetMahasiswa'])->get();
+        $quizList ??= LmsQuiz::where('jadwal_id', $jadwal->id)->with(['soal', 'attempts'])->get();
+        $pengumpulan = $tugasList->flatMap->pengumpulan->keyBy(fn ($item) => $item->mahasiswa_id.'-'.$item->tugas_id);
+        $attempts = $quizList->flatMap->attempts->where('status', 'graded')->whereNotNull('nilai_total')
+            ->keyBy(fn ($item) => $item->mahasiswa_id.'-'.$item->quiz_id);
+        $quizMax = $quizList->mapWithKeys(fn ($quiz) => [$quiz->quiz_id => (float) $quiz->soal->sum('bobot')]);
+
+        return $peserta->mapWithKeys(function (Krs $krs) use ($tugasList, $pengumpulan, $attempts, $quizMax) {
+            $poinTugas = $maksTugas = $poinQuiz = $maksQuiz = 0.0;
+            $adaTugasDinilai = false;
+            foreach ($tugasList as $tugas) {
+                if (! $tugas->ditujukanKepada((int) $krs->mahasiswa_id)) {
+                    continue;
+                }
+                $maksTugas += (float) $tugas->nilai_maksimal;
+                $nilai = $pengumpulan->get($krs->mahasiswa_id.'-'.$tugas->tugas_id)?->nilai;
+                $adaTugasDinilai = $adaTugasDinilai || $nilai !== null;
+                $poinTugas += (float) $nilai;
+            }
+            foreach ($quizMax as $quizId => $maksimal) {
+                $attempt = $attempts->get($krs->mahasiswa_id.'-'.$quizId);
+                if ($attempt && $maksimal > 0) {
+                    $poinQuiz += (float) $attempt->nilai_total;
+                    $maksQuiz += $maksimal;
+                }
+            }
+
+            // Nilai Tugas hasil sinkronisasi lama bisa mengandung skor kuis.
+            // Jika cocok dengan rumus lama dan belum ada nilai tugas, jangan hitung dua kali.
+            $nilaiTugas = $krs->tugas;
+            if ($adaTugasDinilai) {
+                $nilaiTugas = $this->normalizedScore($poinTugas, $maksTugas);
+            } elseif ($maksQuiz > 0 && $krs->quiz === null && $nilaiTugas !== null
+                && abs((float) $nilaiTugas - $this->normalizedScore($poinQuiz, $maksTugas + $quizMax->sum())) < 0.01) {
+                $nilaiTugas = null;
+            }
+
+            return [$krs->krs_id => [
+                'quiz' => $maksQuiz > 0 ? $this->normalizedScore($poinQuiz, $maksQuiz) : null,
+                'tugas' => $nilaiTugas,
+            ]];
+        });
     }
 
     public function normalizedScore(float $nilaiDiperoleh, float $totalMaksimal): float

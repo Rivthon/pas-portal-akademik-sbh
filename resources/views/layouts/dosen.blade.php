@@ -199,6 +199,7 @@
 
     {{-- @include('components.notification') --}}
     @stack('script')
+    <script src="{{ asset('js/grading-weights.js') }}" defer></script>
     <script>
          $(document).ready(function () {
             $('#searchPraktik').on('keyup', function () {
@@ -887,7 +888,7 @@
                 $('.table-light th').eq(3).html(`UTS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.uts}%</small>`);
                 $('.table-light th').eq(4).html(`UAS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.uas}%</small>`);
                 $('.table-light th').eq(5).html(`TUGAS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.tugas}%</small>`);
-                $('.table-light th').eq(6).html(`ABSEN <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.absensi}%</small>`);
+                $('.table-light th').eq(6).html(`${konfigurasiNilai.mode_quiz ? 'QUIZ' : 'ABSEN'} <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.absensi}%</small>`);
                 $('.table-light th').eq(7).html(`PRAKTIK <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.praktik}%</small>`);
             };
 
@@ -896,7 +897,7 @@
                     '<span class="badge bg-label-success"><i class="bx bx-check-circle me-1"></i>Custom Dosen</span>' :
                     '<span class="badge bg-label-warning"><i class="bx bx-info-circle me-1"></i>Default Prodi</span>';
 
-                const totalPersen = parseFloat(bobot.uts) + parseFloat(bobot.uas) + parseFloat(bobot.tugas) + parseFloat(bobot.absensi) + parseFloat(bobot.praktik);
+                const totalPersen = Math.round((parseFloat(bobot.uts) + parseFloat(bobot.uas) + parseFloat(bobot.tugas) + parseFloat(bobot.absensi) + parseFloat(bobot.praktik)) * 100) / 100;
 
                 const html = `
                     <div id="bobot-panel" class="card mb-3 border shadow-none" style="border-color: rgba(105,108,255,.15) !important;">
@@ -907,7 +908,7 @@
                                 ${source}
                             </div>
                             <div class="d-flex align-items-center gap-2">
-                                <span class="text-muted" style="font-size: .75rem;">Total: <strong class="${totalPersen === 100 ? 'text-success' : 'text-danger'}">${totalPersen}%</strong></span>
+                                <span class="text-muted" style="font-size: .75rem;">Total: <strong data-weight-total class="${totalPersen === 100 ? 'text-success' : 'text-danger'}">${totalPersen}%</strong></span>
                                 <button type="button" id="btn-edit-bobot" class="btn btn-sm btn-outline-primary" style="font-size: .72rem;">
                                     <i class="bx bx-edit-alt me-1"></i>Ubah Bobot
                                 </button>
@@ -918,7 +919,7 @@
                                 <span class="badge bg-label-primary">UTS: ${bobot.uts}%</span>
                                 <span class="badge bg-label-primary">UAS: ${bobot.uas}%</span>
                                 <span class="badge bg-label-primary">Tugas: ${bobot.tugas}%</span>
-                                <span class="badge bg-label-primary">Absen: ${bobot.absensi}%</span>
+                                <span class="badge bg-label-primary">${konfigurasiNilai.mode_quiz ? 'Quiz' : 'Absen'}: ${bobot.absensi}%</span>
                                 <span class="badge bg-label-primary">Praktik: ${bobot.praktik}%</span>
                             </div>
                         </div>
@@ -926,23 +927,23 @@
                             <div class="row g-2 align-items-end">
                                 <div class="col">
                                     <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">UTS (%)</label>
-                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-uts" value="${bobot.uts}" min="0" max="100">
+                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-uts" value="${bobot.uts}" min="0" max="100" step="0.01" required>
                                 </div>
                                 <div class="col">
                                     <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">UAS (%)</label>
-                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-uas" value="${bobot.uas}" min="0" max="100">
+                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-uas" value="${bobot.uas}" min="0" max="100" step="0.01" required>
                                 </div>
                                 <div class="col">
                                     <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">Tugas (%)</label>
-                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-tugas" value="${bobot.tugas}" min="0" max="100">
+                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-tugas" value="${bobot.tugas}" min="0" max="100" step="0.01" required>
                                 </div>
                                 <div class="col">
-                                    <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">Absen (%)</label>
-                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-absen" value="${bobot.absensi}" min="0" max="100">
+                                    <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">${konfigurasiNilai.mode_quiz ? 'Quiz' : 'Absen'} (%)</label>
+                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-absen" value="${bobot.absensi}" min="0" max="100" step="0.01" required>
                                 </div>
                                 <div class="col">
                                     <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">Praktik (%)</label>
-                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-praktik" value="${bobot.praktik}" min="0" max="100">
+                                    <input type="number" class="form-control form-control-sm bobot-input" id="bobot-praktik" value="${bobot.praktik}" min="0" max="100" step="0.01" required>
                                 </div>
                                 <div class="col-auto">
                                     <button type="button" id="btn-save-bobot" class="btn btn-sm btn-primary">
@@ -951,12 +952,14 @@
                                     <button type="button" id="btn-cancel-bobot" class="btn btn-sm btn-outline-secondary">Batal</button>
                                 </div>
                             </div>
+                            <small class="d-block mt-2 text-muted" data-weight-status aria-live="polite"></small>
                         </div>
                     </div>
                 `;
 
                 $('#bobot-panel').remove();
                 $('#bobot-panel-container').html(html);
+                window.refreshGradingWeights?.(document.getElementById('bobot-panel'));
             };
 
             // Fungsi inti render data mhs
@@ -1010,7 +1013,7 @@
                                     </td>
                                     <td><input type="number" step="0.01" name="uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.uas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td><input type="number" step="0.01" name="tugas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.tugas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
-                                    <td><input type="number" step="0.01" name="absensi[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.absen ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
+                                    <td><input type="number" step="0.01" name="absensi[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${(konfigurasiNilai.mode_quiz ? mhs.quiz : mhs.absen) ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100" ${konfigurasiNilai.mode_quiz ? 'readonly' : ''}></td>
                                     <td><input type="number" step="0.01" name="praktik[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.praktik ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td class="text-center align-middle">
                                         <input type="text" name="akhir[${mhs.mahasiswa_id}]" class="form-control form-control-sm text-center fw-bold bg-transparent border-0 akhir-input" id="akhir-${mhs.mahasiswa_id}" readonly>
@@ -1023,7 +1026,8 @@
 
                             // Kalkulasi awal
                             daftarMahasiswa.forEach((mhs) => hitungNilaiAkhirDanKhs(mhs.mahasiswa_id));
-                            saveButton.style.display = "block";
+                            saveButton.style.display = konfigurasiNilai.published ? "none" : "block";
+                            if (konfigurasiNilai.published) tableBody.querySelectorAll('input').forEach(input => input.disabled = true);
                             if (exportActions && data.export) {
                                 document.getElementById('nilai-export-excel').href = data.export.excel;
                                 document.getElementById('nilai-export-pdf').href = data.export.pdf;
@@ -1055,6 +1059,9 @@
             // Simpan bobot ke server via AJAX
             $(document).on("click", "#btn-save-bobot", async function() {
                 const btn = $(this);
+                const panel = this.closest('#bobot-panel');
+                if (!window.refreshGradingWeights?.(panel)) return;
+                this.dataset.weightSaving = 'true';
                 btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Menyimpan...');
 
                 const newBobot = {
@@ -1108,13 +1115,15 @@
                             alert('Bobot nilai berhasil diperbarui!');
                         }
                     } else {
-                        alert(data.message || 'Gagal menyimpan bobot');
+                        alert(data.errors?.bobot?.[0] || data.message || 'Gagal menyimpan bobot');
                     }
                 } catch (error) {
                     console.error("Error:", error);
                     alert("Terjadi kesalahan sistem saat menyimpan bobot nilai.");
                 } finally {
-                    btn.prop('disabled', false).html('<i class="bx bx-save me-1"></i>Simpan');
+                    delete this.dataset.weightSaving;
+                    btn.html('<i class="bx bx-save me-1"></i>Simpan');
+                    window.refreshGradingWeights?.(panel);
                 }
             });
 

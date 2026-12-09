@@ -14,6 +14,9 @@ use App\Models\Mahasiswa;
 use App\Models\NilaiSubmission;
 use App\Models\ProgramStudi;
 use App\Models\TahunAkademik;
+use App\Services\GradebookKhsSyncService;
+use App\Support\GradingWeights;
+use App\Support\KrsClassResolver;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,7 +111,7 @@ class ModulAkademikController extends Controller
     public function exportNilaiDosen(Jadwal $jadwal, string $format)
     {
         abort_unless(in_array($format, ['excel', 'pdf'], true), 404);
-        $data = $this->dataNilaiDosen($jadwal);
+        $data = $this->dataNilaiDosen($jadwal, true);
         $data['mataKuliah'] = $jadwal->kurikulum->mataKuliah;
         $data['tahunAjaran'] = $jadwal->tahunAjaran;
         $data['konfigurasi']['kelas_label'] = jenis_kelas_label($jadwal->jenis_kelas);
@@ -127,7 +130,7 @@ class ModulAkademikController extends Controller
             ->setPaper('a4', 'landscape')->download($filename.'.pdf');
     }
 
-    private function dataNilaiDosen(Jadwal $jadwal): array
+    private function dataNilaiDosen(Jadwal $jadwal, bool $storedOnly = false): array
     {
         $dosen = auth('dosen')->user();
         abort_unless($dosen, 401);
@@ -152,10 +155,10 @@ class ModulAkademikController extends Controller
                         ->orWhereRaw('LOWER(mahasiswa.kelas) != ?', ['karyawan']);
                 })
             )
-            ->select('mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.tugas', 'krs.absen', 'krs.praktik') // 'absen' diganti dari krs.absensi di JS
+            ->select('mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.tugas', 'krs.absen', 'krs.quiz', 'krs.praktik', 'krs.jenis_kelas', 'mahasiswa.kelas')
             ->distinct()
             ->orderBy('mahasiswa.nim', 'asc')
-            ->get();
+            ->get()->filter(fn ($row) => KrsClassResolver::forKrs($row, $row) === KrsClassResolver::normalize($jadwal->jenis_kelas))->values();
 
         if ($mahasiswa->isEmpty()) {
             abort(response()->json(['message' => 'Tidak ada mahasiswa untuk mata kuliah ini'], 404));
@@ -208,6 +211,17 @@ class ModulAkademikController extends Controller
             ['nilai' => 0,    'huruf' => 'E'],
         ];
 
+        $sync = app(GradebookKhsSyncService::class);
+        $modeQuiz = $sync->isQuizPeriod((int) $jadwal->ta_id);
+        $published = KhsPublication::coversJadwal($jadwal);
+        if ($modeQuiz && ! $published && ! $storedOnly) {
+            $components = $sync->componentsForJadwal($jadwal, $mahasiswa);
+            foreach ($mahasiswa as $row) {
+                $row->quiz = $components[$row->krs_id]['quiz'];
+                $row->tugas = $components[$row->krs_id]['tugas'];
+            }
+        }
+
         // 3. =================================
         // GABUNGKAN SEMUA DATA DALAM SATU RESPONSE (Perbaikan Kunci)
         // ===================================
@@ -220,6 +234,8 @@ class ModulAkademikController extends Controller
                 'matakuliah_id' => $matakuliahId,
                 'jadwal_id' => $jadwal->id,
                 'jenis_kelas' => $kelasJadwal,
+                'mode_quiz' => $modeQuiz,
+                'published' => $published,
                 'mutu' => $mutu,
             ],
         ];
@@ -227,15 +243,7 @@ class ModulAkademikController extends Controller
 
     public function saveBobotNilai(Request $request)
     {
-        $request->validate([
-            'program_studi_id' => 'required',
-            'matakuliah_id' => 'required',
-            'persen_tugas' => 'required|numeric|min:0|max:100',
-            'persen_uts' => 'required|numeric|min:0|max:100',
-            'persen_uas' => 'required|numeric|min:0|max:100',
-            'persen_absen' => 'required|numeric|min:0|max:100',
-            'persen_praktik' => 'nullable|numeric|min:0|max:100',
-        ]);
+        GradingWeights::validate($request);
 
         try {
             if (Schema::hasTable('bobot_nilai')) {
@@ -264,9 +272,11 @@ class ModulAkademikController extends Controller
                 ], 500);
             }
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan: '.$e->getMessage(),
+                'message' => 'Bobot penilaian belum tersimpan. Silakan coba kembali atau hubungi administrator.',
             ], 500);
         }
     }
@@ -275,6 +285,8 @@ class ModulAkademikController extends Controller
     {
         $request->validate([
             'jadwal_id' => ['required', 'exists:jadwal,id'],
+            'krs_id' => ['required', 'array', 'min:1'],
+            'krs_id.*' => ['required', 'integer'],
         ]);
 
         $dosen = auth('dosen')->user();
@@ -300,6 +312,13 @@ class ModulAkademikController extends Controller
         $bobotAbsensi = $bobotCustom?->persen_absen ?? $programStudi->persen_absen ?? 0;
         $bobotPraktik = $bobotCustom?->persen_praktik ?? $programStudi->persen_praktik ?? 0;
         $kelasJadwal = strtolower((string) $jadwal->jenis_kelas);
+
+        $sync = app(GradebookKhsSyncService::class);
+        $modeQuiz = $sync->isQuizPeriod((int) $jadwal->ta_id);
+        $components = $modeQuiz
+            ? $sync->componentsForJadwal($jadwal, Krs::where('ta_id', $jadwal->ta_id)
+                ->where('kurikulum_id', $jadwal->kurikulum_id)->whereIn('krs_id', array_values($request->input('krs_id', [])))->get())
+            : collect();
 
         $uts = $request->input('uts', []);
 
@@ -352,6 +371,8 @@ class ModulAkademikController extends Controller
                 $bobotAbsensi,
                 $bobotPraktik,
                 $getMutu,
+                $modeQuiz,
+                $components,
                 $programStudi,
                 $dosen
             ) {
@@ -371,7 +392,8 @@ class ModulAkademikController extends Controller
                         })
                         ->lockForUpdate()
                         ->first();
-                    if (! $krs || (int) $krs->mahasiswa_id !== (int) $mahasiswaId) {
+                    if (! $krs || (int) $krs->mahasiswa_id !== (int) $mahasiswaId
+                        || ! KrsClassResolver::matches($krs, $jadwal, $krs->mahasiswa)) {
                         \Log::error("KRS atau relasi tidak ditemukan untuk ID $krsId (mahasiswa $mahasiswaId)");
 
                         continue;
@@ -380,8 +402,9 @@ class ModulAkademikController extends Controller
                     // Ambil nilai input
                     $nilaiUTS = $uts[$mahasiswaId] ?? 0;
                     $nilaiUAS = $uas[$mahasiswaId] ?? 0;
-                    $nilaiTugas = $tugas[$mahasiswaId] ?? 0;
-                    $nilaiAbsensi = $absensi[$mahasiswaId] ?? 0;
+                    $component = $components->get($krs->krs_id, []);
+                    $nilaiTugas = $tugas[$mahasiswaId] ?? ($component['tugas'] ?? 0);
+                    $nilaiAbsensi = $modeQuiz ? ($component['quiz'] ?? null) : ($absensi[$mahasiswaId] ?? 0);
                     $nilaiPraktik = $praktik[$mahasiswaId] ?? 0;
 
                     // Hitung nilai akhir otomatis
@@ -404,7 +427,7 @@ class ModulAkademikController extends Controller
                         'akhir' => $nilaiAkhir,
                         'khs' => $nilaiKhs,
                         'tugas' => $nilaiTugas,
-                        'absen' => $nilaiAbsensi,
+                        ($modeQuiz ? 'quiz' : 'absen') => $nilaiAbsensi,
                         'praktik' => $nilaiPraktik,
                         'updated_at' => now(),
                     ]);

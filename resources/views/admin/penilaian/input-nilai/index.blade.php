@@ -439,6 +439,7 @@
 </div>
 
 @push('script')
+<script src="{{ asset('js/grading-weights.js') }}" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Step indicator logic
@@ -653,7 +654,7 @@ $(document).ready(function () {
             '<span class="badge bg-label-success"><i class="bx bx-check-circle me-1"></i>Custom MK</span>' :
             '<span class="badge bg-label-warning"><i class="bx bx-info-circle me-1"></i>Default Prodi</span>';
 
-        const totalPersen = parseFloat(bobot.uts) + parseFloat(bobot.uas) + parseFloat(bobot.tugas) + parseFloat(bobot.absensi) + parseFloat(bobot.praktik);
+        const totalPersen = Math.round((parseFloat(bobot.uts) + parseFloat(bobot.uas) + parseFloat(bobot.tugas) + parseFloat(bobot.absensi) + parseFloat(bobot.praktik)) * 100) / 100;
 
         const html = `
                 <div id="bobot-panel" class="card mb-3 border" style="border-color: rgba(105,108,255,.15) !important;">
@@ -664,7 +665,7 @@ $(document).ready(function () {
                             ${source}
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="text-muted" style="font-size: .75rem;">Total: <strong class="${totalPersen === 100 ? 'text-success' : 'text-danger'}">${totalPersen}%</strong></span>
+                            <span class="text-muted" style="font-size: .75rem;">Total: <strong data-weight-total class="${totalPersen === 100 ? 'text-success' : 'text-danger'}">${totalPersen}%</strong></span>
                             <button type="button" id="btn-edit-bobot" class="btn btn-sm btn-outline-primary" style="font-size: .72rem;">
                                 <i class="bx bx-edit-alt me-1"></i>Ubah Bobot
                             </button>
@@ -675,7 +676,7 @@ $(document).ready(function () {
                             <span class="badge bg-label-primary">UTS: ${bobot.uts}%</span>
                             <span class="badge bg-label-primary">UAS: ${bobot.uas}%</span>
                             <span class="badge bg-label-primary">Tugas: ${bobot.tugas}%</span>
-                            <span class="badge bg-label-primary">Absen: ${bobot.absensi}%</span>
+                            <span class="badge bg-label-primary">${currentKonfigurasi.mode_quiz ? 'Quiz' : 'Absen'}: ${bobot.absensi}%</span>
                             <span class="badge bg-label-primary">Praktik: ${bobot.praktik}%</span>
                         </div>
                     </div>
@@ -683,23 +684,23 @@ $(document).ready(function () {
                         <div class="row g-2 align-items-end">
                             <div class="col">
                                 <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">UTS (%)</label>
-                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-uts" value="${bobot.uts}" min="0" max="100">
+                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-uts" value="${bobot.uts}" min="0" max="100" step="0.01" required>
                             </div>
                             <div class="col">
                                 <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">UAS (%)</label>
-                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-uas" value="${bobot.uas}" min="0" max="100">
+                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-uas" value="${bobot.uas}" min="0" max="100" step="0.01" required>
                             </div>
                             <div class="col">
                                 <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">Tugas (%)</label>
-                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-tugas" value="${bobot.tugas}" min="0" max="100">
+                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-tugas" value="${bobot.tugas}" min="0" max="100" step="0.01" required>
                             </div>
                             <div class="col">
-                                <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">Absen (%)</label>
-                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-absen" value="${bobot.absensi}" min="0" max="100">
+                                <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">${currentKonfigurasi.mode_quiz ? 'Quiz' : 'Absen'} (%)</label>
+                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-absen" value="${bobot.absensi}" min="0" max="100" step="0.01" required>
                             </div>
                             <div class="col">
                                 <label class="form-label mb-1" style="font-size: .7rem; font-weight: 700;">Praktik (%)</label>
-                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-praktik" value="${bobot.praktik}" min="0" max="100">
+                                <input type="number" class="form-control form-control-sm bobot-input" id="bobot-praktik" value="${bobot.praktik}" min="0" max="100" step="0.01" required>
                             </div>
                             <div class="col-auto">
                                 <button type="button" id="btn-save-bobot" class="btn btn-sm btn-primary">
@@ -708,12 +709,14 @@ $(document).ready(function () {
                                 <button type="button" id="btn-cancel-bobot" class="btn btn-sm btn-outline-secondary">Batal</button>
                             </div>
                         </div>
+                        <small class="d-block mt-2 text-muted" data-weight-status aria-live="polite"></small>
                     </div>
                 </div>
             `;
 
         $('#bobot-panel').remove();
         $('#bobot-panel-container').html(html);
+        window.refreshGradingWeights?.(document.getElementById('bobot-panel'));
     };
 
     // Update table header with bobot %
@@ -721,7 +724,7 @@ $(document).ready(function () {
         $('.th-komponen').eq(0).html(`UTS <small class="text-muted badge bg-label-secondary ms-1">(${bobot.uts}%)</small>`);
         $('.th-komponen').eq(1).html(`UAS <small class="text-muted badge bg-label-secondary ms-1">(${bobot.uas}%)</small>`);
         $('.th-komponen').eq(2).html(`TUGAS <small class="text-muted badge bg-label-secondary ms-1">(${bobot.tugas}%)</small>`);
-        $('.th-komponen').eq(3).html(`ABSEN <small class="text-muted badge bg-label-secondary ms-1">(${bobot.absensi}%)</small>`);
+        $('.th-komponen').eq(3).html(`${currentKonfigurasi.mode_quiz ? 'QUIZ' : 'ABSEN'} <small class="text-muted badge bg-label-secondary ms-1">(${bobot.absensi}%)</small>`);
         $('.th-komponen').eq(4).html(`PRAKTIK <small class="text-muted badge bg-label-secondary ms-1">(${bobot.praktik}%)</small>`);
     };
 
@@ -851,12 +854,12 @@ $(document).ready(function () {
             const uts = parseFloat(mhs.uts) || 0;
             const uas = parseFloat(mhs.uas) || 0;
             const tugas = parseFloat(mhs.tugas) || 0;
-            const absen = parseFloat(mhs.absen) || 0;
+            const absen = parseFloat(currentKonfigurasi.mode_quiz ? mhs.quiz : mhs.absen) || 0;
             const praktik = parseFloat(mhs.praktik) || 0;
 
             // Gunakan Absolute tersimpan; hitung otomatis hanya jika belum pernah disimpan.
             const nilaiAkhirTersimpan = mhs.nilai_akhir ?? mhs.akhir;
-            let nilaiAkhir = nilaiAkhirTersimpan !== null && nilaiAkhirTersimpan !== ''
+            let nilaiAkhir = (!currentKonfigurasi.mode_quiz || mhs.grade_locked) && nilaiAkhirTersimpan != null && nilaiAkhirTersimpan !== ''
                 ? parseFloat(nilaiAkhirTersimpan).toFixed(2)
                 : (
                 (uts * currentBobot.uts / 100) +
@@ -893,7 +896,7 @@ $(document).ready(function () {
                         </td>
                         <td>
                             <input type="number" step="0.01" name="absensi[${mhs.mahasiswa_id}]"
-                                class="form-control form-control-sm komponen-nilai" value="${mhs.absen || ''}"
+                                class="form-control form-control-sm komponen-nilai" value="${(currentKonfigurasi.mode_quiz ? mhs.quiz : mhs.absen) ?? ''}" ${currentKonfigurasi.mode_quiz ? 'readonly' : ''}
                                 min="0" max="100">
                         </td>
                         <td>
@@ -904,7 +907,7 @@ $(document).ready(function () {
                         <td class="text-center">
                             <!-- PERBAIKAN BAAK: Mengubah nilai absolut menjadi input number -->
                             <input type="number" step="0.01" name="nilai_akhir[${mhs.mahasiswa_id}]"
-                                class="form-control form-control-sm input-nilai-akhir" value="${nilaiAkhir}"
+                                class="form-control form-control-sm input-nilai-akhir" value="${nilaiAkhir}" ${currentKonfigurasi.mode_quiz ? 'readonly' : ''}
                                 min="0" max="100">
                         </td>
                         <td class="text-center">
@@ -912,7 +915,9 @@ $(document).ready(function () {
                         </td>
                     </tr>
                 `;
-            tableBody.append(row);
+            const $row = $(row);
+            if (mhs.grade_locked) $row.find('input').prop('disabled', true);
+            tableBody.append($row);
         });
     };
 
@@ -943,6 +948,9 @@ $(document).ready(function () {
     // Bobot panel: save bobot via AJAX
     $(document).on("click", "#btn-save-bobot", async function () {
         const btn = $(this);
+        const panel = this.closest('#bobot-panel');
+        if (!window.refreshGradingWeights?.(panel)) return;
+        this.dataset.weightSaving = 'true';
         btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Menyimpan...');
 
         const newBobot = {
@@ -992,9 +1000,11 @@ $(document).ready(function () {
             }
         } catch (error) {
             console.error("Error:", error);
-            showError("Gagal menyimpan bobot nilai");
+            showError(error.responseJSON?.errors?.bobot?.[0] || error.responseJSON?.message || "Gagal menyimpan bobot nilai");
         } finally {
-            btn.prop('disabled', false).html('<i class="bx bx-save me-1"></i>Simpan');
+            delete this.dataset.weightSaving;
+            btn.html('<i class="bx bx-save me-1"></i>Simpan');
+            window.refreshGradingWeights?.(panel);
         }
     });
 

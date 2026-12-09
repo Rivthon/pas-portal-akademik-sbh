@@ -30,7 +30,7 @@
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">UTS ({{ $konfigurasi['bobot']['uts'] }}%)</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">UAS ({{ $konfigurasi['bobot']['uas'] }}%)</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Tugas ({{ $konfigurasi['bobot']['tugas'] }}%)</th>
-            <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Absen ({{ $konfigurasi['bobot']['absensi'] }}%)</th>
+            <th style="font-weight: bold; text-align: center; border: 1px solid #000;">{{ !empty($konfigurasi['mode_quiz']) ? 'Quiz' : 'Absen' }} ({{ $konfigurasi['bobot']['absensi'] }}%)</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Praktik ({{ $konfigurasi['bobot']['praktik'] }}%)</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Nilai Akhir</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Huruf Mutu</th>
@@ -45,7 +45,7 @@
                 <td style="text-align: center; border: 1px solid #000;">{{ $mhs->uts ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; border: 1px solid #000;">{{ $mhs->uas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; border: 1px solid #000;">{{ $mhs->tugas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
-                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->absen ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                <td style="text-align: center; border: 1px solid #000;">{{ (!empty($konfigurasi['mode_quiz']) ? $mhs->quiz : $mhs->absen) ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; border: 1px solid #000;">{{ $mhs->praktik ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; font-weight: bold; border: 1px solid #000;">{{ $mhs->akhir ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; font-weight: bold; border: 1px solid #000;">{{ $mhs->khs ?? '-' }}</td>
