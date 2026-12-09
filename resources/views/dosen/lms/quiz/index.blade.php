@@ -71,7 +71,7 @@
                         <label for="modeQuiz" class="form-label">Jenis Quiz</label>
                         <select name="mode_quiz" id="modeQuiz" class="form-select">
                             <option value="soal">Pilihan Ganda / Essay</option>
-                            <option value="unggah_berkas" @selected(old('mode_quiz') === 'unggah_berkas')>Unggah Berkas (Nilai Manual)</option>
+                            <option value="unggah_berkas" @selected(old('mode_quiz') === 'unggah_berkas')>Unggah Berkas</option>
                         </select>
                         <small class="text-muted">Mode unggah berkas membuat satu soal dengan bobot 100. Tulis instruksinya di bawah.</small>
                     </div>
