@@ -66,11 +66,13 @@
                             </div>
                         </a>
                     </li>
+                    @unless(auth()->user()?->hasRole(\App\Support\OperatorAccess::ROLE))
                     <li>
                         <a class="dropdown-item" href="{{ route('admin.profile.index') }}">
                             <i class="bx bx-user"></i> <span class="align-middle">Profile</span>
                         </a>
                     </li>
+                    @endunless
                     <li>
                         <div class="dropdown-divider"></div>
                     </li>

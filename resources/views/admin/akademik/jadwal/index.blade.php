@@ -208,15 +208,15 @@
 
                         <!-- Editable Jam Mulai -->
                         <td>
-                            <input type="time" class="form-control form-control-sm update-field" data-field="jam_mulai" value="${dMulai}" />
+                            <input type="time" class="form-control form-control-sm update-field" @cannot('jadwal-edit') disabled @endcannot data-field="jam_mulai" value="${dMulai}" />
                         </td>
                         <!-- Editable Jam Selesai -->
                         <td>
-                            <input type="time" class="form-control form-control-sm update-field" data-field="jam_selesai" value="${dSelesai}" />
+                            <input type="time" class="form-control form-control-sm update-field" @cannot('jadwal-edit') disabled @endcannot data-field="jam_selesai" value="${dSelesai}" />
                         </td>
                         <!-- Editable Hari -->
                         <td>
-                            <select class="form-select form-select-sm update-field" data-field="hari">
+                            <select class="form-select form-select-sm update-field" @cannot('jadwal-edit') disabled @endcannot data-field="hari">
                                 <option value="" ${dHari === '' ? 'selected' : ''}>-- Hari --</option>
                                 <option value="Senin" ${dHari === 'Senin' ? 'selected' : ''}>Senin</option>
                                 <option value="Selasa" ${dHari === 'Selasa' ? 'selected' : ''}>Selasa</option>
@@ -230,7 +230,7 @@
 
                         <!-- Editable Ruangan -->
                         <td>
-                            <select class="form-select form-select-sm update-field" data-field="ruangan_id">
+                            <select class="form-select form-select-sm update-field" @cannot('jadwal-edit') disabled @endcannot data-field="ruangan_id">
                                 ${ruanganOptions}
                             </select>
                         </td>

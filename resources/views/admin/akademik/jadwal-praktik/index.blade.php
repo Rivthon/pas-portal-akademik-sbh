@@ -209,15 +209,15 @@
 
                         <!-- Editable Jam Mulai -->
                         <td>
-                            <input type="time" class="form-control form-control-sm update-field" data-field="jam_mulai" value="${dMulai}" />
+                            <input type="time" class="form-control form-control-sm update-field" @cannot('jadwal-praktik-edit') disabled @endcannot data-field="jam_mulai" value="${dMulai}" />
                         </td>
                         <!-- Editable Jam Selesai -->
                         <td>
-                            <input type="time" class="form-control form-control-sm update-field" data-field="jam_selesai" value="${dSelesai}" />
+                            <input type="time" class="form-control form-control-sm update-field" @cannot('jadwal-praktik-edit') disabled @endcannot data-field="jam_selesai" value="${dSelesai}" />
                         </td>
                         <!-- Editable Hari -->
                         <td>
-                            <select class="form-select form-select-sm update-field" data-field="hari">
+                            <select class="form-select form-select-sm update-field" @cannot('jadwal-praktik-edit') disabled @endcannot data-field="hari">
                                 <option value="" ${dHari === '' ? 'selected' : ''}>-- Hari --</option>
                                 <option value="Senin" ${dHari === 'Senin' ? 'selected' : ''}>Senin</option>
                                 <option value="Selasa" ${dHari === 'Selasa' ? 'selected' : ''}>Selasa</option>
@@ -231,7 +231,7 @@
 
                         <!-- Editable Ruangan -->
                         <td>
-                            <select class="form-select form-select-sm update-field" data-field="ruangan_id">
+                            <select class="form-select form-select-sm update-field" @cannot('jadwal-praktik-edit') disabled @endcannot data-field="ruangan_id">
                                 ${ruanganOptions}
                             </select>
                         </td>
@@ -240,7 +240,7 @@
                             <span class="badge bg-label-info">${String(jadwal.jenis_kelas).toLowerCase() === 'karyawan' ? 'Reguler B' : 'Reguler A'}</span>
                         </td>
                         <td class="text-center">
-                            <button class="btn btn-outline-danger btn-sm delete-btn" data-id="${jadwal.id}">
+                            <button class="btn btn-outline-danger btn-sm delete-btn" @cannot('jadwal-praktik-delete') hidden disabled @endcannot data-id="${jadwal.id}">
                                 <i class="bx bx-trash"></i>
                             </button>
                         </td>

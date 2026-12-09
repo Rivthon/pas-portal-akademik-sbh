@@ -54,13 +54,13 @@ $('#filter-form').on('submit', function (e) {
                 <td>${mhs.nim}</td>
                 <td>${mhs.nama}</td>
                 <td>
-                <input type="number" class="form-control tulis" data-id="${mhs.mahasiswa_id}" name="uap_tulis[${mhs.mahasiswa_id}]" placeholder="Tulis" min="0" max="100" value="${mhs.uap_tulis ?? ''}">
+                <input type="number" class="form-control tulis" @cannot('input-uap') disabled @endcannot data-id="${mhs.mahasiswa_id}" name="uap_tulis[${mhs.mahasiswa_id}]" placeholder="Tulis" min="0" max="100" value="${mhs.uap_tulis ?? ''}">
                 </td>
                 <td>
-                <input type="number" class="form-control praktik" data-id="${mhs.mahasiswa_id}" name="uap_praktik[${mhs.mahasiswa_id}]" placeholder="Praktik" min="0" max="100" value="${mhs.uap_praktik ?? ''}">
+                <input type="number" class="form-control praktik" @cannot('input-uap') disabled @endcannot data-id="${mhs.mahasiswa_id}" name="uap_praktik[${mhs.mahasiswa_id}]" placeholder="Praktik" min="0" max="100" value="${mhs.uap_praktik ?? ''}">
                 </td>
                 <td>
-                <button type="button" class="btn btn-sm btn-success simpan-nilai" data-id="${mhs.mahasiswa_id}">Simpan</button>
+                <button type="button" class="btn btn-sm btn-success simpan-nilai" @cannot('input-uap') hidden disabled @endcannot data-id="${mhs.mahasiswa_id}">Simpan</button>
                 </td>
             </tr>
             `;

@@ -16,6 +16,7 @@
                 <td>{{ $ta->nama }}</td>
                 <td>{{ $ta->semester }}</td>
                 <td>
+                    @can('tahun-ajaran-status')
                     <form action="{{ route('admin.tahun-ajaran.updateStatus', $ta->ta_id) }}" method="POST">
                         @csrf
                         @method('PATCH')
@@ -23,14 +24,21 @@
                             {{ $ta->status_ta == 1 ? 'Aktif' : 'Tidak Aktif' }}
                         </button>
                     </form>
+                    @else
+                        <span class="badge {{ $ta->status_ta == 1 ? 'bg-success' : 'bg-secondary' }}">{{ $ta->status_ta == 1 ? 'Aktif' : 'Tidak Aktif' }}</span>
+                    @endcan
                 </td>
                 <td>
+                    @can('tahun-ajaran-edit')
                     <a href="{{ route('admin.tahun-ajaran.edit', $ta->ta_id) }}" class="btn btn-sm btn-warning">Edit</a>
+                    @endcan
+                    @can('tahun-ajaran-delete')
                     <form action="{{ route('admin.tahun-ajaran.destroy', $ta->ta_id) }}" method="POST" class="d-inline">
                         @csrf
                         @method('DELETE')
                         <button class="btn btn-sm btn-danger" onclick="return confirm('Hapus data ini?')">Hapus</button>
                     </form>
+                    @endcan
                 </td>
             </tr>
             @empty

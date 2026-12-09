@@ -430,7 +430,7 @@
                         <td>
                             <input
                                 type="date"
-                                class="form-control form-control-sm update-field date-field"
+                                class="form-control form-control-sm update-field date-field" @cannot('jadwal-uts-edit') disabled @endcannot
                                 data-field="tanggal"
                                 value="${escapeHtml(tanggal)}"
                                 autocomplete="off"
@@ -441,7 +441,7 @@
                         <td>
                             <input
                                 type="time"
-                                class="form-control form-control-sm update-field"
+                                class="form-control form-control-sm update-field" @cannot('jadwal-uts-edit') disabled @endcannot
                                 data-field="jam_mulai"
                                 value="${escapeHtml(jamMulai)}"
                             >
@@ -450,7 +450,7 @@
                         <td>
                             <input
                                 type="time"
-                                class="form-control form-control-sm update-field"
+                                class="form-control form-control-sm update-field" @cannot('jadwal-uts-edit') disabled @endcannot
                                 data-field="jam_selesai"
                                 value="${escapeHtml(jamSelesai)}"
                             >
@@ -458,7 +458,7 @@
 
                         <td>
                             <select
-                                class="form-select form-select-sm update-field"
+                                class="form-select form-select-sm update-field" @cannot('jadwal-uts-edit') disabled @endcannot
                                 data-field="ruangan_id"
                             >
                                 ${buatRuanganOptions(jadwal.ruangan_id)}
@@ -474,7 +474,7 @@
                         <td class="text-center">
                             <button
                                 type="button"
-                                class="btn btn-outline-danger btn-sm delete-btn"
+                                class="btn btn-outline-danger btn-sm delete-btn" @cannot('jadwal-uts-delete') hidden disabled @endcannot
                                 data-id="${escapeHtml(jadwal.id)}"
                                 title="Hapus Jadwal"
                             >

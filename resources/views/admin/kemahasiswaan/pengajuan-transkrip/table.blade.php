@@ -30,9 +30,12 @@
                 </td>
                 <td class="text-start" style="font-size: .85rem;">{{ $item->keperluan }}</td>
                 <td>
+                    @can('pengajuan-transkrip-edit')
                     <a href="{{ route('admin.pengajuan.edit', $item->id) }}" class="btn btn-sm btn-info text-white">
                         <i class="bx bx-show"></i> Detail
                     </a>
+                    @endcan
+                    @can('pengajuan-transkrip-delete')
                     <form action="{{ route('admin.pengajuan.destroy', $item->id) }}" method="POST" class="d-inline">
                         @csrf @method('DELETE')
                         <button type="submit" onclick="return confirm('Hapus pengajuan ini?')"
@@ -40,6 +43,7 @@
                             <i class="bx bx-trash"></i>
                         </button>
                     </form>
+                    @endcan
                 </td>
             </tr>
             @empty
