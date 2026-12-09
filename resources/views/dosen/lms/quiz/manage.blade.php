@@ -29,7 +29,20 @@
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body p-4 d-flex flex-wrap justify-content-between gap-3">
             <div><span class="badge bg-label-primary mb-2">KELOLA QUIZ</span><h3 class="fw-bold mb-1">{{ $quiz->judul }}</h3><p class="text-muted mb-0">{{ $quiz->jadwal?->kurikulum?->mataKuliah?->nama }} &bull; {{ $quiz->soal->count() }} soal</p></div>
-            <button class="btn btn-outline-primary align-self-center" data-bs-toggle="modal" data-bs-target="#editQuiz"><i class="bx bx-cog me-1"></i>Pengaturan</button>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <span class="badge {{ $quiz->aktif ? 'bg-label-success' : 'bg-label-secondary' }}">{{ $quiz->aktif ? 'Aktif' : 'Draft / Tersembunyi' }}</span>
+                <form method="POST" action="{{ route('dosen.lms.quiz.visibility', $quiz) }}"
+                    @if($quiz->aktif) onsubmit="return confirm('Nonaktifkan quiz? Mahasiswa tidak dapat membuka atau mengirim jawaban sampai quiz diaktifkan kembali.')" @endif>
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="aktif" value="{{ $quiz->aktif ? 0 : 1 }}">
+                    <button type="submit" class="btn {{ $quiz->aktif ? 'btn-outline-warning' : 'btn-success' }}">
+                        <i class="bx {{ $quiz->aktif ? 'bx-hide' : 'bx-show' }} me-1"></i>
+                        {{ $quiz->aktif ? 'Nonaktifkan Quiz' : 'Aktifkan & Tampilkan ke Mahasiswa' }}
+                    </button>
+                </form>
+                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editQuiz"><i class="bx bx-cog me-1"></i>Pengaturan</button>
+            </div>
         </div>
     </div>
 
@@ -56,7 +69,7 @@
                 <div class="card-body">
                     <form action="{{ route('dosen.lms.quiz.soal.store', $quiz) }}" method="POST" class="question-form">@csrf
                         <fieldset @disabled($quizLocked)>
-                        <div class="mb-3"><label class="form-label">Tipe</label><select name="tipe" class="form-select question-type"><option value="pilihan_ganda">Pilihan Ganda</option><option value="essay">Essay</option><option value="unggah_berkas">Unggah Berkas (Nilai Manual)</option></select></div>
+                        <div class="mb-3"><label class="form-label">Tipe</label><select name="tipe" class="form-select question-type"><option value="pilihan_ganda">Pilihan Ganda</option><option value="essay">Essay</option><option value="unggah_berkas">Unggah Berkas </option></select></div>
                         <div class="mb-3"><label class="form-label">Pertanyaan</label><textarea name="pertanyaan" class="form-control" rows="4" required></textarea></div>
                         <div class="pg-fields">
                             @foreach(['A','B','C','D','E'] as $i => $label)

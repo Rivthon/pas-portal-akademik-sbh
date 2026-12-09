@@ -6,6 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class LmsQuizJawaban extends Model
 {
+    public function previewMime(): ?string
+    {
+        return match (strtolower(pathinfo((string) $this->file, PATHINFO_EXTENSION))) {
+            'pdf' => 'application/pdf',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            default => null,
+        };
+    }
+
     protected $table = 'lms_quiz_jawaban';
 
     protected $primaryKey = 'jawaban_id';

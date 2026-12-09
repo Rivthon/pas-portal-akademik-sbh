@@ -78,6 +78,23 @@ class QuizDosenController extends Controller
         return back()->with('success', 'Pengaturan quiz berhasil diperbarui.');
     }
 
+    public function updateVisibility(Request $request, LmsQuiz $quiz)
+    {
+        $quiz = $this->quizMilikDosen($quiz);
+        $request->validate(['aktif' => ['required', 'boolean']]);
+        $aktif = $request->boolean('aktif');
+
+        if ($aktif && ! $quiz->soal()->exists()) {
+            return back()->with('error', 'Tambahkan minimal satu soal sebelum menampilkan quiz kepada mahasiswa.');
+        }
+
+        $quiz->update(['aktif' => $aktif]);
+
+        return back()->with('success', $aktif
+            ? 'Quiz aktif dan ditampilkan kepada mahasiswa.'
+            : 'Quiz dinonaktifkan. Jawaban dan nilai yang sudah tersimpan tetap ada.');
+    }
+
     public function destroy(LmsQuiz $quiz)
     {
         $quiz = $this->quizMilikDosen($quiz);
@@ -330,6 +347,24 @@ class QuizDosenController extends Controller
         abort_unless(StoredUpload::exists($jawaban->file), 404);
 
         return StoredUpload::disk($jawaban->file)->download($jawaban->file, basename($jawaban->file));
+    }
+
+    public function previewJawaban(LmsQuizJawaban $jawaban)
+    {
+        $jawaban->load('attempt.quiz');
+        $this->quizMilikDosen($jawaban->attempt->quiz);
+
+        $mime = $jawaban->previewMime();
+        $path = StoredUpload::absolutePath($jawaban->file);
+        abort_unless($path && $mime && mime_content_type($path) === $mime, 404);
+
+        return response()->file($path, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "frame-ancestors 'none'",
+        ]);
     }
 
     private function validateQuiz(Request $request, Jadwal $jadwal): array

@@ -895,6 +895,7 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
                 Route::post('/{jadwal}/quiz', [QuizDosenController::class, 'store'])->name('quiz.store');
                 Route::get('/quiz/{quiz}/kelola', [QuizDosenController::class, 'manage'])->name('quiz.manage');
                 Route::put('/quiz/{quiz}', [QuizDosenController::class, 'update'])->name('quiz.update');
+                Route::patch('/quiz/{quiz}/visibility', [QuizDosenController::class, 'updateVisibility'])->name('quiz.visibility');
                 Route::delete('/quiz/{quiz}', [QuizDosenController::class, 'destroy'])->name('quiz.destroy');
                 Route::post('/quiz/{quiz}/soal', [QuizDosenController::class, 'storeSoal'])->name('quiz.soal.store');
                 Route::post('/quiz/{quiz}/soal/salin', [QuizDosenController::class, 'copySoal'])->name('quiz.soal.copy');
@@ -904,6 +905,7 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
                 Route::put('/quiz/attempt/{attempt}/nilai', [QuizDosenController::class, 'nilai'])->name('quiz.attempt.nilai');
                 Route::put('/quiz/attempt/{attempt}/izinkan-ulang', [QuizDosenController::class, 'izinkanUlang'])->name('quiz.attempt.izinkan-ulang');
                 Route::get('/quiz/jawaban/{jawaban}/download', [QuizDosenController::class, 'downloadJawaban'])->name('quiz.jawaban.download');
+                Route::get('/quiz/jawaban/{jawaban}/preview', [QuizDosenController::class, 'previewJawaban'])->name('quiz.jawaban.preview');
 
                 Route::post('/materi/store', [LmsDosenController::class, 'storeMateri'])
                     ->name('materi.store');
