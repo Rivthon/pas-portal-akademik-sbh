@@ -79,11 +79,14 @@
                         <div class="mt-auto">
                             @if($globalPublication)
                                 <div class="alert alert-success py-2 mb-2">Terbit {{ $globalPublication->published_at->format('d/m/Y H:i') }}</div>
+                                @can('nilai-publish')
                                 <form method="POST" action="{{ route('admin.nilai-publish.destroy', $globalPublication) }}">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-outline-danger" onclick="return confirm('Batalkan penerbitan seluruh tahun ajaran?')">Batalkan Penerbitan</button>
                                 </form>
+                                @endcan
                             @else
+                                @can('nilai-publish')
                                 <form method="POST" action="{{ route('admin.nilai-publish.store') }}">
                                     @csrf
                                     <input type="hidden" name="ta_id" value="{{ $taId }}">
@@ -93,6 +96,9 @@
                                 </form>
                                 @unless($allPublishable)<small class="d-block text-danger mt-2">Masih ada kelas dengan nilai mahasiswa yang benar-benar belum lengkap. Gunakan penerbitan per mata kuliah.</small>@endunless
                                 @if($allPublishable && !$allReady)<small class="d-block text-warning mt-2">Verifikasi Kaprodi yang belum selesai akan dilewati sementara.</small>@endif
+                                @else
+                                    <small class="text-muted">Belum diterbitkan untuk seluruh tahun ajaran.</small>
+                                @endcan
                             @endif
                         </div>
                     </div>
@@ -113,11 +119,14 @@
                                 <div class="alert alert-success mb-0 py-2">Sudah tercakup penerbitan satu tahun ajaran.</div>
                             @elseif($semesterPublication)
                                 <div class="alert alert-success py-2 mb-2">Semester {{ $semester }} terbit {{ $semesterPublication->published_at->format('d/m/Y H:i') }}</div>
+                                @can('nilai-publish')
                                 <form method="POST" action="{{ route('admin.nilai-publish.destroy', $semesterPublication) }}">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-outline-danger" onclick="return confirm('Batalkan penerbitan semester ini?')">Batalkan Semester {{ $semester }}</button>
                                 </form>
+                                @endcan
                             @else
+                                @can('nilai-publish')
                                 <form method="POST" action="{{ route('admin.nilai-publish.store') }}">
                                     @csrf
                                     <input type="hidden" name="ta_id" value="{{ $taId }}">
@@ -128,6 +137,9 @@
                                 </form>
                                 @unless($semesterPublishable)<small class="d-block text-danger mt-2">Masih ada kelas pada semester ini dengan nilai mahasiswa yang belum lengkap.</small>@endunless
                                 @if($semesterPublishable && !$semesterReady)<small class="d-block text-warning mt-2">Verifikasi Kaprodi yang belum selesai akan dilewati sementara.</small>@endif
+                                @else
+                                    <small class="text-muted">Belum diterbitkan untuk semester ini.</small>
+                                @endcan
                             @endif
                         </div>
                     </div>
@@ -171,6 +183,7 @@
                                     @else<span class="badge bg-label-secondary">Belum Terbit</span>@endif
                                 </td>
                                 <td class="text-end">
+                                    @can('nilai-publish')
                                     @if($jadwal->exact_publication && !$globalPublication && !$semesterPublication)
                                         <form method="POST" action="{{ route('admin.nilai-publish.destroy', $jadwal->exact_publication) }}">
                                             @csrf @method('DELETE')
@@ -186,6 +199,9 @@
                                             <button class="btn btn-sm {{ ($submission || $hasStoredGrades) ? 'btn-primary' : 'btn-secondary' }}" @disabled(!$submission && !$hasStoredGrades) onclick="return confirm('{{ $ready ? 'Terbitkan KHS mata kuliah ini?' : 'Terbitkan nilai ini sementara tanpa menunggu verifikasi Kaprodi?' }}')"><i class="bx bx-paper-plane me-1"></i>{{ $ready ? 'Terbitkan' : 'Terbitkan Sementara' }}</button>
                                         </form>
                                     @else<span class="text-muted small">Diatur dari cakupan {{ $publication->scope_type === 'all' ? 'tahun ajaran' : 'semester' }}</span>@endif
+                                    @else
+                                        <span class="text-muted">—</span>
+                                    @endcan
                                 </td>
                             </tr>
                         @empty

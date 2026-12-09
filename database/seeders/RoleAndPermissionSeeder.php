@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\OperatorAccess;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -28,6 +29,7 @@ class RoleAndPermissionSeeder extends Seeder
         }
 
         $this->syncFinalRoles();
+        OperatorAccess::install();
         $this->syncLegacyRoles();
         $this->grantWebsiteMaintenancePermission();
 

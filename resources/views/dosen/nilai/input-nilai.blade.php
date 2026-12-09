@@ -110,7 +110,13 @@
 <div class="card p-4 shadow-sm" id="panel-penilaian" style="display: none;">
     <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
         <h5 class="fw-bold text-primary mb-2 mb-md-0"><i class="bx bx-list-check me-2"></i>Daftar Mahasiswa: <span id="label-mk-terpilih" class="text-dark"></span></h5>
-        <button id="btnTutupPanel" type="button" class="btn btn-sm btn-outline-danger shadow-sm rounded-pill px-3"><i class="bx bx-x"></i> Tutup Panel</button>
+        <div class="d-flex flex-wrap gap-2">
+            <div id="nilai-export-actions" class="d-none flex-wrap gap-2">
+                <a id="nilai-export-excel" class="btn btn-sm btn-outline-success"><i class="bx bx-spreadsheet me-1"></i>Export Excel</a>
+                <a id="nilai-export-pdf" class="btn btn-sm btn-outline-primary"><i class="bx bx-file me-1"></i>Export PDF</a>
+            </div>
+            <button id="btnTutupPanel" type="button" class="btn btn-sm btn-outline-danger shadow-sm rounded-pill px-3"><i class="bx bx-x"></i> Tutup Panel</button>
+        </div>
     </div>
     <div class="mb-3" id="bobot-panel-container"></div>
 

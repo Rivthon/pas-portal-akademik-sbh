@@ -15,10 +15,13 @@
         </tr>
         <tr>
             <td colspan="2"><strong>Program Studi</strong></td>
-            <td colspan="3">{{ \App\Models\ProgramStudi::find($mataKuliah->jurusan_id)?->nama_prodi ?? 'Umum' }}</td>
+            <td colspan="3">{{ $konfigurasi['nama_prodi'] ?? \App\Models\ProgramStudi::find($mataKuliah->jurusan_id)?->nama ?? 'Umum' }}</td>
             <td colspan="2"><strong>Tahun Ajaran</strong></td>
             <td colspan="3">{{ $tahunAjaran->nama ?? '-' }} ({{ $tahunAjaran->semester ?? '-' }})</td>
         </tr>
+        @isset($konfigurasi['kelas_label'])
+            <tr><td colspan="2"><strong>Kelas</strong></td><td colspan="8">{{ $konfigurasi['kelas_label'] }}</td></tr>
+        @endisset
         <tr><td colspan="10"></td></tr>
         <tr>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">No</th>
@@ -37,14 +40,14 @@
         @forelse($mahasiswa as $index => $mhs)
             <tr>
                 <td style="text-align: center; border: 1px solid #000;">{{ $index + 1 }}</td>
-                <td style="text-align: left; border: 1px solid #000;">{{ $mhs->nama }}</td>
-                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->nim }}</td>
-                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->uts ?? '0' }}</td>
-                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->uas ?? '0' }}</td>
-                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->tugas ?? '0' }}</td>
-                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->absen ?? '0' }}</td>
-                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->praktik ?? '0' }}</td>
-                <td style="text-align: center; font-weight: bold; border: 1px solid #000;">{{ $mhs->akhir ?? '0' }}</td>
+                <td data-type="s" style="text-align: left; border: 1px solid #000;">{{ $mhs->nama }}</td>
+                <td data-type="s" style="text-align: center; border: 1px solid #000;">{{ $mhs->nim }}</td>
+                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->uts ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->uas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->tugas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->absen ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->praktik ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                <td style="text-align: center; font-weight: bold; border: 1px solid #000;">{{ $mhs->akhir ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; font-weight: bold; border: 1px solid #000;">{{ $mhs->khs ?? '-' }}</td>
             </tr>
         @empty

@@ -318,7 +318,7 @@ Route::prefix('mahasiswa')->name('mahasiswa.')->group(function () {
 });
 
 Route::get('/storage/lms/materi/{filename}', [AdminLmsController::class, 'showMateriFile'])
-    ->middleware(['auth', 'role:Admin|Super Admin|Admin Akademik|bauk'])
+    ->middleware(['auth', \App\Http\Middleware\RestrictOperatorAccess::class, 'role:Admin|Super Admin|Admin Akademik|bauk'])
     ->where('filename', '[^/]+')
     ->name('admin.lms.materi.file');
 
@@ -328,7 +328,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('login', [LoginController::class, 'login'])
         ->middleware(['login.progressive:web', 'throttle:login-ip'])->name('login.submit');
     Route::post('logout', [LoginController::class, 'logout'])->name('logout');
-    Route::middleware('auth')->group(function () {
+    Route::middleware(['auth', \App\Http\Middleware\RestrictOperatorAccess::class])->group(function () {
         Route::get('/home', [HomeController::class, 'index'])->name('home');
 
         Route::middleware('permission:bap-pengajaran-list')
@@ -562,10 +562,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/api/mahasiswa-by-prodi-semester', [NilaiController::class, 'getMahasiswaByProdiSemester'])->name('nilai.mahasiswa-by-prodi-semester');
             Route::get('/api/krs-mahasiswa/{mahasiswaId}', [NilaiController::class, 'getKRSByMahasiswa'])->name('nilai.krs-mahasiswa');
         });
-        Route::middleware('permission:nilai-publish')->prefix('penerbitan-khs')->name('nilai-publish.')->group(function () {
-            Route::get('/', [KhsPublicationController::class, 'index'])->name('index');
-            Route::post('/', [KhsPublicationController::class, 'publish'])->name('store');
-            Route::delete('/{publication}', [KhsPublicationController::class, 'revoke'])->name('destroy');
+        Route::prefix('penerbitan-khs')->name('nilai-publish.')->group(function () {
+            Route::get('/', [KhsPublicationController::class, 'index'])->middleware('permission:nilai-publish|nilai-publish-view')->name('index');
+            Route::post('/', [KhsPublicationController::class, 'publish'])->middleware('permission:nilai-publish')->name('store');
+            Route::delete('/{publication}', [KhsPublicationController::class, 'revoke'])->middleware('permission:nilai-publish')->name('destroy');
         });
 
         Route::get('/aktivasi-mhs', [AktivasiController::class, 'index'])->middleware('permission:aktivasi-list')->name('aktivasi.index');
@@ -826,6 +826,8 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
             // Route::get('/input-nilai', [InputNilaiController::class, 'index'])->name('input-nilai.index');
             Route::get('/mata-kuliah/{programStudiId}/{tahunAjaranId}', [ModulAkademikController::class, 'getMataKuliahDosen'])->name('mata-kuliah.by-filter');
             Route::get('/input-nilai-dosen/jadwal/{jadwal}', [ModulAkademikController::class, 'getMahasiswaDosen'])->name('input-nilai-dosen.mahasiswa');
+            Route::get('/input-nilai-dosen/jadwal/{jadwal}/export/{format}', [ModulAkademikController::class, 'exportNilaiDosen'])
+                ->whereIn('format', ['excel', 'pdf'])->name('nilai-dosen.export');
             Route::post('/nilai-mahasiswa/save', [ModulAkademikController::class, 'saveNilaiDosen'])->name('nilai.save');
             Route::post('/bobot-nilai/save', [ModulAkademikController::class, 'saveBobotNilai'])->name('bobot-nilai.save');
             Route::get('/mahasiswa-bimbingan', [ModulAkademikController::class, 'lihatMahasiswaDosen'])->name('nilai-dosen.lihat');

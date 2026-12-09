@@ -960,10 +960,14 @@
             };
 
             // Fungsi inti render data mhs
+            let currentNilaiRequest = 0;
             async function loadInputNilai(jadwalId) {
+                const requestId = ++currentNilaiRequest;
                 const tableBody = document.querySelector("#table-mahasiswa tbody");
                 const saveButton = document.getElementById("save-nilai");
                 const panel = document.getElementById("panel-penilaian");
+                const exportActions = document.getElementById('nilai-export-actions');
+                exportActions?.classList.replace('d-flex', 'd-none');
 
                 // Reset state
                 $(panel).slideDown();
@@ -979,6 +983,7 @@
                     const response = await fetch(requestUrl);
                     if (!response.ok) throw new Error(`HTTP error! Status: ${response.status} ${response.statusText}`);
                     const data = await response.json();
+                    if (requestId !== currentNilaiRequest) return;
 
                     if (data?.message) {
                         showTableMessage(data.message);
@@ -1019,6 +1024,11 @@
                             // Kalkulasi awal
                             daftarMahasiswa.forEach((mhs) => hitungNilaiAkhirDanKhs(mhs.mahasiswa_id));
                             saveButton.style.display = "block";
+                            if (exportActions && data.export) {
+                                document.getElementById('nilai-export-excel').href = data.export.excel;
+                                document.getElementById('nilai-export-pdf').href = data.export.pdf;
+                                exportActions.classList.replace('d-none', 'd-flex');
+                            }
                         } else {
                             showTableMessage("Tidak ada mahasiswa yang terdaftar pada mata kuliah ini.");
                         }
@@ -1026,6 +1036,7 @@
                         throw new Error("Format data dari server tidak sesuai.");
                     }
                 } catch (error) {
+                    if (requestId !== currentNilaiRequest) return;
                     console.error("Gagal memuat data:", error);
                     showTableMessage(`Gagal memuat data. Error: ${error.message}`);
                 }

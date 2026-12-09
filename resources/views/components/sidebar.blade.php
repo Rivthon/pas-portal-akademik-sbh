@@ -233,7 +233,7 @@
             </li>
 
             {{-- Manajemen Penilaian --}}
-            @canany(['evaluasi-list', 'input-nilai', 'list-nilai', 'list-uap', 'nilai-publish'])
+            @canany(['evaluasi-list', 'input-nilai', 'list-nilai', 'list-uap', 'nilai-publish', 'nilai-publish-view'])
                 <li
                     class="menu-item @if(Route::is('admin.penilaian.*') || Route::is('admin.cek-nilai.*') || Route::is('admin.nilai.index') || Route::is('admin.nilai-publish.*') || Route::is('admin.transkrip.index') || Route::is('admin.input-nilai.index') || Route::is('admin.uap.index')) active open @endif">
                     <a href="javascript:void(0);" class="menu-link menu-toggle">
@@ -241,7 +241,7 @@
                         <div data-i18n="Manajemen Penilaian">Manajemen Penilaian</div>
                     </a>
                     <ul class="menu-sub">
-                        @can('nilai-publish')
+                        @canany(['nilai-publish', 'nilai-publish-view'])
                             <li class="menu-item @if(Route::is('admin.nilai-publish.*')) active @endif"><a href="{{route('admin.nilai-publish.index')}}" class="menu-link"><div>Penerbitan KHS</div></a></li>
                         @endcan
                         @can('evaluasi-list')

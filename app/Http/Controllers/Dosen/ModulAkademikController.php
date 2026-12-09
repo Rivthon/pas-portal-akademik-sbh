@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dosen;
 
+use App\Exports\NilaiMahasiswaExport;
 use App\Http\Controllers\Controller;
 use App\Models\BobotNilai;
 use App\Models\Jadwal;
@@ -13,9 +14,11 @@ use App\Models\Mahasiswa;
 use App\Models\NilaiSubmission;
 use App\Models\ProgramStudi;
 use App\Models\TahunAkademik;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ModulAkademikController extends Controller
 {
@@ -93,6 +96,39 @@ class ModulAkademikController extends Controller
 
     public function getMahasiswaDosen(Jadwal $jadwal)
     {
+        $data = $this->dataNilaiDosen($jadwal);
+        $data['export'] = [
+            'excel' => route('dosen.nilai-dosen.export', [$jadwal, 'excel']),
+            'pdf' => route('dosen.nilai-dosen.export', [$jadwal, 'pdf']),
+        ];
+
+        return response()->json($data);
+    }
+
+    public function exportNilaiDosen(Jadwal $jadwal, string $format)
+    {
+        abort_unless(in_array($format, ['excel', 'pdf'], true), 404);
+        $data = $this->dataNilaiDosen($jadwal);
+        $data['mataKuliah'] = $jadwal->kurikulum->mataKuliah;
+        $data['tahunAjaran'] = $jadwal->tahunAjaran;
+        $data['konfigurasi']['kelas_label'] = jenis_kelas_label($jadwal->jenis_kelas);
+        $data['konfigurasi']['nama_prodi'] = $jadwal->kurikulum->programStudi->nama;
+
+        $filename = 'nilai-'.str($data['mataKuliah']->nama)->slug().'-kelas-'
+            .str($data['konfigurasi']['kelas_label'])->slug().'-jadwal-'.$jadwal->id;
+
+        if ($format === 'excel') {
+            return Excel::download(new NilaiMahasiswaExport(
+                $data['mahasiswa'], $data['konfigurasi'], $data['mataKuliah'], $data['tahunAjaran']
+            ), $filename.'.xlsx');
+        }
+
+        return Pdf::loadView('admin.penilaian.input-nilai.export', $data)
+            ->setPaper('a4', 'landscape')->download($filename.'.pdf');
+    }
+
+    private function dataNilaiDosen(Jadwal $jadwal): array
+    {
         $dosen = auth('dosen')->user();
         abort_unless($dosen, 401);
 
@@ -122,7 +158,7 @@ class ModulAkademikController extends Controller
             ->get();
 
         if ($mahasiswa->isEmpty()) {
-            return response()->json(['message' => 'Tidak ada mahasiswa untuk mata kuliah ini'], 404);
+            abort(response()->json(['message' => 'Tidak ada mahasiswa untuk mata kuliah ini'], 404));
         }
 
         // 2. =================================
@@ -131,12 +167,12 @@ class ModulAkademikController extends Controller
 
         $mataKuliah = $jadwal->kurikulum?->mataKuliah;
         if (! $mataKuliah) {
-            return response()->json(['message' => 'Data mata kuliah tidak ditemukan.'], 404);
+            abort(response()->json(['message' => 'Data mata kuliah tidak ditemukan.'], 404));
         }
 
         $programStudi = $jadwal->kurikulum?->programStudi;
         if (! $programStudi) {
-            return response()->json(['message' => 'Konfigurasi program studi tidak ditemukan.'], 404);
+            abort(response()->json(['message' => 'Konfigurasi program studi tidak ditemukan.'], 404));
         }
         $matakuliahId = $mataKuliah->matakuliah_id;
 
@@ -175,7 +211,7 @@ class ModulAkademikController extends Controller
         // 3. =================================
         // GABUNGKAN SEMUA DATA DALAM SATU RESPONSE (Perbaikan Kunci)
         // ===================================
-        return response()->json([
+        return [
             'mahasiswa' => $mahasiswa,
             'konfigurasi' => [
                 'bobot' => $bobot,
@@ -186,7 +222,7 @@ class ModulAkademikController extends Controller
                 'jenis_kelas' => $kelasJadwal,
                 'mutu' => $mutu,
             ],
-        ]);
+        ];
     }
 
     public function saveBobotNilai(Request $request)

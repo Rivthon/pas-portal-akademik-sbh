@@ -129,10 +129,13 @@
         </tr>
         <tr>
             <td><strong>Program Studi</strong></td>
-            <td>: {{ \App\Models\ProgramStudi::find($mataKuliah->jurusan_id)?->nama_prodi ?? 'Umum' }}</td>
+            <td>: {{ $konfigurasi['nama_prodi'] ?? \App\Models\ProgramStudi::find($mataKuliah->jurusan_id)?->nama ?? 'Umum' }}</td>
             <td><strong>Tahun Ajaran</strong></td>
             <td>: {{ $tahunAjaran->nama ?? '-' }} ({{ $tahunAjaran->semester ?? '-' }})</td>
         </tr>
+        @isset($konfigurasi['kelas_label'])
+            <tr><td><strong>Kelas</strong></td><td colspan="3">: {{ $konfigurasi['kelas_label'] }}</td></tr>
+        @endisset
     </table>
 
     <table class="nilai-table">
@@ -159,12 +162,12 @@
                     <td>{{ $index + 1 }}</td>
                     <td class="text-left">{{ $mhs->nama }}</td>
                     <td>{{ $mhs->nim }}</td>
-                    <td>{{ $mhs->uts ?? '0' }}</td>
-                    <td>{{ $mhs->uas ?? '0' }}</td>
-                    <td>{{ $mhs->tugas ?? '0' }}</td>
-                    <td>{{ $mhs->absen ?? '0' }}</td>
-                    <td>{{ $mhs->praktik ?? '0' }}</td>
-                    <td class="text-bold">{{ $mhs->akhir ?? '0' }}</td>
+                    <td>{{ $mhs->uts ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                    <td>{{ $mhs->uas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                    <td>{{ $mhs->tugas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                    <td>{{ $mhs->absen ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                    <td>{{ $mhs->praktik ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                    <td class="text-bold">{{ $mhs->akhir ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                     <td class="text-bold">{{ $mhs->khs ?? '-' }}</td>
                 </tr>
             @empty

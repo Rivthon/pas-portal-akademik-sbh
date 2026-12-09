@@ -105,6 +105,9 @@
                     <!-- Content -->
 
                     <div class="container-xxl flex-grow-1 container-p-y">
+                        @if(auth()->user()?->hasRole(\App\Support\OperatorAccess::ROLE))
+                            <div class="alert alert-info" role="status"><i class="bx bx-show me-1"></i>Mode Operator: hanya lihat. Data tidak dapat diubah.</div>
+                        @endif
                         @yield('content')
                     </div>
                     <!-- / Content -->
