@@ -8,6 +8,7 @@ use App\Models\Krs;
 use App\Models\LmsQuiz;
 use App\Models\LmsQuizAttempt;
 use App\Models\LmsQuizJawaban;
+use App\Models\LmsQuizSoal;
 use App\Services\GradebookKhsSyncService;
 use App\Services\QuizAttemptFinalizationService;
 use App\Support\KrsClassResolver;
@@ -63,7 +64,9 @@ class QuizMahasiswaController extends Controller
                     report($exception);
                 }
             }
-            session()->flash('success', 'Waktu quiz telah habis. Jawaban terakhir otomatis dikirim dan dikunci.');
+            session()->flash('success', $quiz->soal->contains('wajib_berkas', true)
+                ? 'Waktu kuis telah habis. Berkas yang belum dikirim tidak ikut terkumpul.'
+                : 'Waktu quiz telah habis. Jawaban terakhir otomatis dikirim dan dikunci.');
         }
         if ($attempt) {
             $quiz->setRelation('soal', $this->soalUntukAttempt($quiz, $attempt));
@@ -98,6 +101,8 @@ class QuizMahasiswaController extends Controller
             'quiz_id' => $quiz->quiz_id, 'mahasiswa_id' => $mahasiswa->mahasiswa_id,
         ]);
         $autoSubmit = $request->boolean('auto_submit');
+        $wajibBerkas = $quiz->soal->where('wajib_berkas', true);
+        abort_if($autoSubmit && $wajibBerkas->isNotEmpty(), 422, 'Jawaban berkas harus dikirim sebelum waktu habis.');
         $bolehUlang = $attempt->exists && $attempt->izinkan_ulang;
         if (! $autoSubmit) {
             abort_if(
@@ -113,12 +118,23 @@ class QuizMahasiswaController extends Controller
             'pilihan' => 'nullable|array', 'jawaban_text' => 'nullable|array',
             'jawaban_text.*' => 'nullable|string|max:20000',
             'jawaban_file' => 'nullable|array',
-            'jawaban_file.*' => 'nullable|file|max:51200|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar,jpg,jpeg,png',
+            'jawaban_file.*' => 'nullable|file|max:51200|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar,jpg,jpeg,png,webp',
         ]);
 
         $existingBySoal = $attempt->exists
             ? $attempt->jawaban()->get()->keyBy('soal_id')
             : collect();
+        foreach ($wajibBerkas as $soal) {
+            $field = 'jawaban_file.'.$soal->soal_id;
+            $required = ! StoredUpload::exists($existingBySoal->get($soal->soal_id)?->file);
+            $request->validate([
+                $field => ($required ? 'required|' : 'nullable|').LmsQuizSoal::BERKAS_RULE,
+            ], [
+                $field.'.required' => 'Unggah foto atau dokumen jawaban sebelum mengirim quiz.',
+                $field.'.max' => 'Ukuran berkas jawaban maksimal 10 MB.',
+                $field.'.mimes' => 'Pilih foto JPG, PNG, WebP atau dokumen PDF, Word, Excel, atau PowerPoint.',
+            ]);
+        }
         foreach ($autoSubmit ? collect() : $quiz->soal as $soal) {
             if ($soal->tipe === 'pilihan_ganda') {
                 $pilihan = $request->input('pilihan.'.$soal->soal_id);
@@ -162,7 +178,9 @@ class QuizMahasiswaController extends Controller
                     $nilai = (string) $pilihan === (string) $soal->kunci_jawaban ? (float) $soal->bobot : 0;
                     $payload += ['pilihan_jawaban' => (string) $pilihan, 'jawaban_text' => null, 'nilai' => $nilai, 'feedback' => null];
                 } else {
-                    $text = trim((string) $request->input('jawaban_text.'.$soal->soal_id, ''));
+                    $text = $soal->wajib_berkas
+                        ? ''
+                        : trim((string) $request->input('jawaban_text.'.$soal->soal_id, ''));
                     $file = $request->file('jawaban_file.'.$soal->soal_id);
                     if ($text === '' && ! $file && ! $existing?->file) {
                         if ($autoSubmit) {
@@ -177,10 +195,16 @@ class QuizMahasiswaController extends Controller
                     $payload['nilai'] = null;
                     $payload['feedback'] = null;
                     if ($file) {
-                        if (StoredUpload::exists($existing?->file)) {
-                            StoredUpload::delete($existing->file);
+                        $path = $file->store('lms/quiz/'.$quiz->quiz_id.'/'.$mahasiswa->mahasiswa_id, 'private');
+                        if (! $path) {
+                            throw ValidationException::withMessages([
+                                'jawaban_file.'.$soal->soal_id => 'Berkas belum tersimpan. Silakan coba unggah kembali.',
+                            ]);
                         }
-                        $payload['file'] = $file->store('lms/quiz/'.$quiz->quiz_id.'/'.$mahasiswa->mahasiswa_id, 'private');
+                        if (StoredUpload::exists($existing?->file)) {
+                            DB::afterCommit(fn () => StoredUpload::delete($existing->file));
+                        }
+                        $payload['file'] = $path;
                     }
                 }
                 LmsQuizJawaban::updateOrCreate(

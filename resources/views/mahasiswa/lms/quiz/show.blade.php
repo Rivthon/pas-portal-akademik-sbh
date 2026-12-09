@@ -3,6 +3,7 @@
 @section('content')
 @php
     $totalBobot = (float) $quiz->soal->sum('bobot');
+    $quizWajibBerkas = $quiz->soal->contains('wajib_berkas', true);
 @endphp
 <div class="container-fluid">
     <div class="mb-3"><a href="{{ route('mahasiswa.lms.quiz.index',$quiz->jadwal) }}" class="btn btn-sm btn-label-secondary"><i class="bx bx-arrow-back me-1"></i>Daftar Quiz</a></div>
@@ -40,8 +41,20 @@
                         <div class="alert alert-{{ $jawaban?->nilai>0?'success':'danger' }} mt-3 mb-0">Nilai: {{ $jawaban?->nilai ?? 0 }} / {{ $soal->bobot }}</div>
                     @endif
                 @else
-                    <label class="form-label">Jawaban Teks</label><textarea name="jawaban_text[{{ $soal->soal_id }}]" class="form-control mb-3" rows="6" placeholder="Tulis jawaban di sini..." {{ $bolehEdit?'':'disabled' }}>{{ old('jawaban_text.'.$soal->soal_id, $jawaban?->jawaban_text) }}</textarea>
-                    <label class="form-label">Atau Upload File</label><input type="file" name="jawaban_file[{{ $soal->soal_id }}]" class="form-control" {{ $bolehEdit?'':'disabled' }} accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.jpg,.jpeg,.png">
+                    @unless($soal->wajib_berkas)
+                        <label class="form-label">Jawaban Teks</label><textarea name="jawaban_text[{{ $soal->soal_id }}]" class="form-control mb-3" rows="6" placeholder="Tulis jawaban di sini..." {{ $bolehEdit?'':'disabled' }}>{{ old('jawaban_text.'.$soal->soal_id, $jawaban?->jawaban_text) }}</textarea>
+                    @endunless
+                    @if($bolehEdit)
+                        <label class="form-label" for="quiz-file-{{ $soal->soal_id }}">{{ $soal->wajib_berkas ? 'Berkas Jawaban' : 'Atau Upload File' }}</label>
+                        <input type="file" id="quiz-file-{{ $soal->soal_id }}" name="jawaban_file[{{ $soal->soal_id }}]" class="form-control"
+                            @required($soal->wajib_berkas && !$jawaban?->file)
+                            accept="{{ $soal->wajib_berkas ? \App\Models\LmsQuizSoal::BERKAS_ACCEPT : '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.jpg,.jpeg,.png' }}">
+                        @if($soal->wajib_berkas)
+                            <small class="text-muted">Foto JPG, PNG, WebP atau dokumen PDF, Word, Excel, PowerPoint. Maksimal 10 MB. Kirim sebelum waktu habis.</small>
+                        @endif
+                    @elseif($soal->wajib_berkas && !$jawaban?->file)
+                        <p class="text-muted mb-0">Tidak ada berkas yang dikirim.</p>
+                    @endif
                     @if($jawaban?->file)<a href="{{ route('mahasiswa.lms.quiz.jawaban.download',$jawaban) }}" class="btn btn-sm btn-outline-primary mt-2"><i class="bx bx-download me-1"></i>File Jawaban Saat Ini</a>@endif
                     @if($attempt?->status==='graded')
                         <div class="alert alert-primary mt-3 mb-0"><strong>Nilai: {{ $jawaban?->nilai ?? 0 }} / {{ $soal->bobot }}</strong>@if($jawaban?->feedback)<div class="mt-1">Feedback: {{ $jawaban->feedback }}</div>@endif</div>
@@ -51,7 +64,7 @@
         @endforeach
     @endif
     @if($bolehEdit)
-        <div class="d-flex justify-content-end"><button class="btn btn-primary btn-lg"><i class="bx bx-send me-1"></i>Kirim Jawaban & Kunci</button></div></form>
+        <div class="d-flex justify-content-end"><button type="submit" class="btn btn-primary btn-lg"><i class="bx bx-send me-1"></i>Kirim Jawaban & Kunci</button></div></form>
     @elseif($attempt?->status==='graded')
         <div class="card border-0 shadow-sm grade-result"><div class="card-body p-4 text-center"><small>Nilai Akhir Quiz</small><h2 class="fw-bold text-primary">{{ number_format($attempt->nilai_total,2) }} / {{ number_format($totalBobot,2) }}</h2>@if($attempt->feedback)<p class="mb-0">{{ $attempt->feedback }}</p>@endif</div></div>
     @endif
@@ -65,8 +78,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!form || !autoSubmit) return;
 
     let isAutomatic = false;
+    let uploadClosed = false;
     form.addEventListener('submit', function (event) {
-        if (!isAutomatic && !confirm('Kirim jawaban? Setelah dikirim jawaban akan terkunci.')) {
+        if (uploadClosed || (!isAutomatic && !confirm('Kirim jawaban? Setelah dikirim jawaban akan terkunci.'))) {
             event.preventDefault();
         }
     });
@@ -88,7 +102,12 @@ document.addEventListener('DOMContentLoaded', function () {
             ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
             : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
-        if (remaining <= 0 && !isAutomatic) {
+        if (remaining <= 0 && !isAutomatic && !uploadClosed) {
+            @if($quizWajibBerkas)
+            uploadClosed = true;
+            countdown.textContent = 'Waktu habis';
+            form.querySelector('button[type="submit"]').disabled = true;
+            @else
             isAutomatic = true;
             autoSubmit.value = '1';
             form.querySelectorAll('[required]').forEach(element => element.removeAttribute('required'));
@@ -97,6 +116,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 button.innerHTML = '<i class="bx bx-loader-alt bx-spin me-1"></i>Mengirim otomatis...';
             });
             form.requestSubmit();
+            @endif
         }
     };
 

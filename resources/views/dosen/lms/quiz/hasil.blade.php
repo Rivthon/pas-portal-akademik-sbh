@@ -69,7 +69,10 @@
                                     @endphp
                                     <div class="alert alert-{{ $benar?'success':'danger' }} py-2 mb-0">Jawaban: {{ isset($soal->opsi[(int)($jawaban?->pilihan_jawaban)]) ? chr(65+(int)$jawaban->pilihan_jawaban).'. '.$soal->opsi[(int)$jawaban->pilihan_jawaban] : '-' }} — {{ $benar?'Benar':'Salah' }} ({{ $jawaban?->nilai ?? 0 }})</div>
                                 @else
-                                    <div class="bg-light rounded p-3 mb-2">{!! $jawaban?->jawaban_text ? nl2br(e($jawaban->jawaban_text)) : '<span class="text-muted">Tidak ada jawaban teks.</span>' !!}</div>
+                                    @unless($soal->wajib_berkas)
+                                        <div class="bg-light rounded p-3 mb-2">{!! $jawaban?->jawaban_text ? nl2br(e($jawaban->jawaban_text)) : '<span class="text-muted">Tidak ada jawaban teks.</span>' !!}</div>
+                                    @endunless
+                                    @if($soal->wajib_berkas && !$jawaban?->file)<p class="text-muted">Tidak ada berkas yang dikirim.</p>@endif
                                     @if($jawaban?->file)<a href="{{ route('dosen.lms.quiz.jawaban.download',$jawaban) }}" class="btn btn-sm btn-outline-primary mb-3"><i class="bx bx-download me-1"></i>Unduh File Jawaban</a>@endif
                                     <div class="row g-2"><div class="col-md-3"><label class="form-label">Nilai</label><input type="number" step=".01" min="0" max="{{ $soal->bobot }}" name="nilai[{{ $jawaban?->jawaban_id }}]" value="{{ $jawaban?->nilai }}" class="form-control" {{ $attempt->status==='submitted'?'required':'disabled' }}></div><div class="col-md-9"><label class="form-label">Feedback Soal</label><textarea name="feedback_jawaban[{{ $jawaban?->jawaban_id }}]" class="form-control" {{ $attempt->status==='graded'?'disabled':'' }}>{{ $jawaban?->feedback }}</textarea></div></div>
                                 @endif

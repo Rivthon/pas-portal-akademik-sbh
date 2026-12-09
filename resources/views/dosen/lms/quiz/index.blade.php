@@ -67,7 +67,15 @@
                 <div class="row g-3">
                     <div class="col-md-8"><label class="form-label">Judul Quiz</label><input name="judul" class="form-control" required></div>
                     <div class="col-md-4"><label class="form-label">Pertemuan</label><select name="pertemuan_id" class="form-select"><option value="">Umum</option>@foreach($pertemuan as $p)<option value="{{ $p->pertemuan_id }}">Pertemuan {{ $loop->iteration }} — {{ $p->topik }}</option>@endforeach</select></div>
-                    <div class="col-12"><label class="form-label">Deskripsi/Petunjuk</label><textarea name="deskripsi" class="form-control" rows="3"></textarea></div>
+                    <div class="col-12">
+                        <label for="modeQuiz" class="form-label">Jenis Quiz</label>
+                        <select name="mode_quiz" id="modeQuiz" class="form-select">
+                            <option value="soal">Pilihan Ganda / Essay</option>
+                            <option value="unggah_berkas" @selected(old('mode_quiz') === 'unggah_berkas')>Unggah Berkas (Nilai Manual)</option>
+                        </select>
+                        <small class="text-muted">Mode unggah berkas membuat satu soal dengan bobot 100. Tulis instruksinya di bawah.</small>
+                    </div>
+                    <div class="col-12"><label class="form-label">Deskripsi/Petunjuk</label><textarea name="deskripsi" class="form-control" rows="3">{{ old('deskripsi') }}</textarea></div>
                     <div class="col-md-4"><label class="form-label">Mulai</label><input type="datetime-local" name="mulai_at" class="form-control"></div>
                     <div class="col-md-4"><label class="form-label">Deadline</label><input type="datetime-local" name="deadline" class="form-control"></div>
                     <div class="col-md-4"><label class="form-label">Durasi (menit)</label><input type="number" name="durasi_menit" min="1" class="form-control"></div>

@@ -11,6 +11,7 @@ use App\Models\LmsQuizJawaban;
 use App\Models\LmsQuizSoal;
 use App\Models\Pertemuan;
 use App\Services\GradebookKhsSyncService;
+use App\Support\KrsClassResolver;
 use App\Support\StoredUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,13 +40,32 @@ class QuizDosenController extends Controller
     {
         $jadwal = $this->jadwalMilikDosen($jadwal->id);
         $data = $this->validateQuiz($request, $jadwal);
+        $mode = $request->validate([
+            'mode_quiz' => ['nullable', Rule::in(['soal', 'unggah_berkas'])],
+        ]);
+        $unggahBerkas = ($mode['mode_quiz'] ?? null) === 'unggah_berkas';
         $data['jadwal_id'] = $jadwal->id;
         $data['dosen_id'] = Auth::guard('dosen')->id();
         $data['aktif'] = $request->boolean('aktif');
-        $quiz = LmsQuiz::create($data);
+        $quiz = DB::transaction(function () use ($data, $unggahBerkas) {
+            $quiz = LmsQuiz::create($data);
+            if ($unggahBerkas) {
+                $quiz->soal()->create([
+                    'tipe' => 'essay',
+                    'wajib_berkas' => true,
+                    'pertanyaan' => 'Unggah foto atau dokumen jawaban quiz sesuai petunjuk dosen.',
+                    'bobot' => 100,
+                    'urutan' => 1,
+                ]);
+            }
+
+            return $quiz;
+        });
 
         return redirect()->route('dosen.lms.quiz.manage', $quiz)
-            ->with('success', 'Quiz berhasil dibuat. Silakan tambahkan soal.');
+            ->with('success', $unggahBerkas
+                ? 'Quiz unggah berkas berhasil dibuat dan siap digunakan.'
+                : 'Quiz berhasil dibuat. Silakan tambahkan soal.');
     }
 
     public function update(Request $request, LmsQuiz $quiz)
@@ -156,6 +176,7 @@ class QuizDosenController extends Controller
                 LmsQuizSoal::create([
                     'quiz_id' => $lockedDestination->quiz_id,
                     'tipe' => $sourceQuestion->tipe,
+                    'wajib_berkas' => $sourceQuestion->wajib_berkas,
                     'pertanyaan' => $sourceQuestion->pertanyaan,
                     'opsi' => $sourceQuestion->opsi,
                     'kunci_jawaban' => $sourceQuestion->kunci_jawaban,
@@ -217,18 +238,14 @@ class QuizDosenController extends Controller
         $quiz = $this->quizMilikDosen($quiz);
         $quiz->load(['jadwal.kurikulum.mataKuliah', 'soal', 'attempts.mahasiswa', 'attempts.jawaban.soal']);
 
-        $kelasJadwal = strtolower((string) $quiz->jadwal->jenis_kelas);
         $peserta = Krs::with('mahasiswa')
             ->where('kurikulum_id', $quiz->jadwal->kurikulum_id)
             ->where('ta_id', $quiz->jadwal->ta_id)
             ->whereNotNull('disetujui_pada')
-            ->whereHas('mahasiswa', function ($query) use ($kelasJadwal) {
-                $query->whereRaw("LOWER(TRIM(status_mhs)) = 'aktif'");
-                $kelasJadwal === 'karyawan'
-                    ? $query->whereRaw('LOWER(kelas) = ?', ['karyawan'])
-                    : $query->where(fn ($kelas) => $kelas->whereNull('kelas')
-                        ->orWhereRaw('LOWER(kelas) != ?', ['karyawan']));
-            })->get()->pluck('mahasiswa')->filter()->unique('mahasiswa_id')
+            ->whereHas('mahasiswa', fn ($query) => $query->whereRaw("LOWER(TRIM(status_mhs)) = 'aktif'"))
+            ->get()
+            ->filter(fn (Krs $krs) => KrsClassResolver::matches($krs, $quiz->jadwal, $krs->mahasiswa))
+            ->pluck('mahasiswa')->filter()->unique('mahasiswa_id')
             ->sortBy('nama')->values();
         $attemptByMahasiswa = $quiz->attempts->keyBy('mahasiswa_id');
 
@@ -336,7 +353,7 @@ class QuizDosenController extends Controller
     private function validateSoal(Request $request): array
     {
         $data = $request->validate([
-            'tipe' => ['required', Rule::in(['pilihan_ganda', 'essay'])],
+            'tipe' => ['required', Rule::in(['pilihan_ganda', 'essay', 'unggah_berkas'])],
             'pertanyaan' => 'required|string',
             'bobot' => 'required|numeric|min:0.01|max:1000',
             'urutan' => 'nullable|integer|min:1',
@@ -344,6 +361,10 @@ class QuizDosenController extends Controller
             'opsi.*' => 'nullable|string|max:1000',
             'kunci_jawaban' => 'nullable|string',
         ]);
+        $data['wajib_berkas'] = $data['tipe'] === 'unggah_berkas';
+        if ($data['wajib_berkas']) {
+            $data['tipe'] = 'essay';
+        }
         if ($data['tipe'] === 'pilihan_ganda') {
             $opsi = array_values(array_filter($data['opsi'] ?? [], fn ($opsi) => trim((string) $opsi) !== ''));
             if (count($opsi) < 2) {

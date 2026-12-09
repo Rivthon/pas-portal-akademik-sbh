@@ -10,9 +10,13 @@ class LmsQuizSoal extends Model
 
     protected $primaryKey = 'soal_id';
 
-    protected $fillable = ['quiz_id', 'tipe', 'pertanyaan', 'opsi', 'kunci_jawaban', 'bobot', 'urutan'];
+    protected $fillable = ['quiz_id', 'tipe', 'pertanyaan', 'opsi', 'kunci_jawaban', 'bobot', 'urutan', 'wajib_berkas'];
 
-    protected $casts = ['opsi' => 'array', 'bobot' => 'decimal:2'];
+    protected $casts = ['opsi' => 'array', 'bobot' => 'decimal:2', 'wajib_berkas' => 'boolean'];
+
+    public const BERKAS_RULE = 'file|max:10240|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,webp';
+
+    public const BERKAS_ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp';
 
     public function quiz()
     {
