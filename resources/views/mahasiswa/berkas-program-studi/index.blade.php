@@ -15,6 +15,8 @@
     </div>
 </div>
 
+<x-berkas-prodi-filter-periode :tahun-akademik="$tahunAkademik" :periode="$periode" />
+
 <div class="row g-3">
 @forelse ($berkas as $item)
     <div class="col-xl-4 col-md-6">
@@ -25,6 +27,7 @@
                     <span class="badge bg-label-success">{{ $item->programStudi?->nama }}</span>
                 </div>
                 <h5 class="fw-bold mb-1">{{ $item->judul }}</h5>
+                <div class="mb-2"><span class="badge bg-label-secondary">{{ $item->label_periode }}</span></div>
                 <small class="text-muted mb-3">{{ $item->nama_file }} · {{ number_format($item->ukuran / 1024, 0, ',', '.') }} KB</small>
                 @if ($item->deskripsi)<p class="text-muted small flex-grow-1">{{ $item->deskripsi }}</p>@else<div class="flex-grow-1"></div>@endif
                 <small class="text-muted mb-3">Diperbarui {{ $item->updated_at?->translatedFormat('d F Y, H:i') }}</small>
@@ -34,7 +37,7 @@
     </div>
 @empty
     <div class="col-12"><div class="card border-0 shadow-sm"><div class="card-body text-center py-5">
-        <i class="bx bx-folder-open text-muted" style="font-size:4rem"></i><h5 class="mt-2">Belum ada berkas untuk program studi Anda</h5><p class="text-muted mb-0">Silakan periksa kembali setelah Sekprodi mengunggah dokumen.</p>
+        <i class="bx bx-folder-open text-muted" style="font-size:4rem"></i><h5 class="mt-2">Tidak ada berkas pada kategori ini</h5><p class="text-muted mb-0">Pilih kategori lain atau tampilkan semua dokumen.</p>
     </div></div></div>
 @endforelse
 </div>

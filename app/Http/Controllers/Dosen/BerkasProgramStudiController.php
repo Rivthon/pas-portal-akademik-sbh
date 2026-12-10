@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BerkasProgramStudi;
 use App\Models\Dosen;
 use App\Models\ProgramStudi;
+use App\Models\TahunAkademik;
 use App\Support\StoredUpload;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,9 +24,13 @@ class BerkasProgramStudiController extends Controller
         $dosen = $request->user('dosen');
         $managedPrograms = $dosen->programStudiSebagaiSekprodi()->orderBy('nama')->get();
         $managedIds = $managedPrograms->pluck('jurusan_id')->map(fn ($id) => (string) $id);
+        $tahunAkademik = TahunAkademik::orderByDesc('ta_id')->get(['ta_id', 'nama', 'semester']);
+        $periode = $request->validate([
+            'periode' => ['nullable', Rule::in(['umum', ...$tahunAkademik->pluck('ta_id')->all()])],
+        ])['periode'] ?? null;
 
         $berkas = BerkasProgramStudi::query()
-            ->with(['programStudi', 'pengunggah'])
+            ->with(['programStudi', 'pengunggah', 'tahunAkademik'])
             ->where(function ($query) use ($dosen, $managedIds) {
                 // Default-deny: dosen tanpa prodi dan tanpa penugasan Sekprodi tidak boleh melihat seluruh berkas.
                 $query->whereRaw('1 = 0');
@@ -42,10 +47,11 @@ class BerkasProgramStudiController extends Controller
                     $query->orWhereIn('jurusan_id', $managedIds);
                 }
             })
+            ->kategoriPeriode($periode)
             ->latest()
-            ->paginate(12);
+            ->paginate(12)->withQueryString();
 
-        return view('dosen.berkas-program-studi.index', compact('berkas', 'managedPrograms'));
+        return view('dosen.berkas-program-studi.index', compact('berkas', 'managedPrograms', 'tahunAkademik', 'periode'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -57,6 +63,7 @@ class BerkasProgramStudiController extends Controller
 
         $data = $request->validate([
             'jurusan_id' => ['required', Rule::in($managedIds->all())],
+            'ta_id' => ['nullable', 'integer', 'exists:tahun_ajaran,ta_id'],
             'judul' => ['required', 'string', 'max:255'],
             'deskripsi' => ['nullable', 'string', 'max:2000'],
             'target' => ['required', Rule::in(['mahasiswa', 'dosen', 'semua'])],
@@ -74,6 +81,7 @@ class BerkasProgramStudiController extends Controller
             DB::transaction(function () use ($data, $dosen, $file, $path) {
                 BerkasProgramStudi::create([
                     'jurusan_id' => $data['jurusan_id'],
+                    'ta_id' => $data['ta_id'] ?? null,
                     'uploaded_by_dosen_id' => $dosen->dosen_id,
                     'judul' => $data['judul'],
                     'deskripsi' => $data['deskripsi'] ?? null,
@@ -93,6 +101,16 @@ class BerkasProgramStudiController extends Controller
         activity_log('unggah_berkas_prodi', 'Sekprodi mengunggah berkas: '.$data['judul']);
 
         return back()->with('success', 'Berkas Program Studi berhasil diunggah.');
+    }
+
+    public function updatePeriode(Request $request, BerkasProgramStudi $berkas): RedirectResponse
+    {
+        $this->ensureManager($request, $berkas);
+        $data = $request->validate(['ta_id' => ['present', 'nullable', 'integer', 'exists:tahun_ajaran,ta_id']]);
+        $berkas->update(['ta_id' => $data['ta_id']]);
+        activity_log('ubah_periode_berkas_prodi', 'Sekprodi mengubah kategori berkas: '.$berkas->judul);
+
+        return back()->with('success', 'Kategori tahun akademik berhasil diperbarui.');
     }
 
     public function toggle(Request $request, BerkasProgramStudi $berkas): RedirectResponse

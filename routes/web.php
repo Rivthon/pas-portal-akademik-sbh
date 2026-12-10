@@ -749,6 +749,8 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
             ->name('berkas-program-studi.index');
         Route::post('/berkas-program-studi', [DosenBerkasProgramStudiController::class, 'store'])
             ->name('berkas-program-studi.store');
+        Route::patch('/berkas-program-studi/{berkas}/periode', [DosenBerkasProgramStudiController::class, 'updatePeriode'])
+            ->name('berkas-program-studi.periode');
         Route::patch('/berkas-program-studi/{berkas}/status', [DosenBerkasProgramStudiController::class, 'toggle'])
             ->name('berkas-program-studi.toggle');
         Route::delete('/berkas-program-studi/{berkas}', [DosenBerkasProgramStudiController::class, 'destroy'])

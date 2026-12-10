@@ -7,6 +7,7 @@ use App\Models\Dosen;
 use App\Models\Mahasiswa;
 use App\Models\ProgramStudi;
 use App\Models\Rps;
+use App\Models\TahunAkademik;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
@@ -23,10 +24,13 @@ class BerkasProgramStudiTest extends TestCase
         Storage::fake('private');
         [$program, $sekprodi] = $this->programAndLecturer();
         $program->update(['sekprodi_dosen_id' => $sekprodi->dosen_id]);
+        $periode = TahunAkademik::query()->oldest('ta_id')->firstOrFail();
 
-        $this->actingAs($sekprodi, 'dosen')
+        $this->withSession(['_token' => 'test-berkas-prodi'])->withHeader('X-CSRF-TOKEN', 'test-berkas-prodi')
+            ->actingAs($sekprodi, 'dosen')
             ->post(route('dosen.berkas-program-studi.store'), [
                 'jurusan_id' => $program->jurusan_id,
+                'ta_id' => $periode->ta_id,
                 'judul' => 'Form Daftar Sidang',
                 'deskripsi' => 'Form resmi untuk pendaftaran sidang.',
                 'target' => 'mahasiswa',
@@ -37,6 +41,10 @@ class BerkasProgramStudiTest extends TestCase
 
         $berkas = BerkasProgramStudi::where('judul', 'Form Daftar Sidang')->firstOrFail();
         Storage::disk('private')->assertExists($berkas->path);
+        $this->assertEquals($periode->ta_id, $berkas->ta_id);
+        $this->patch(route('dosen.berkas-program-studi.periode', $berkas), ['ta_id' => null])
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertNull($berkas->fresh()->ta_id);
 
         $otherLecturer = Dosen::query()->whereKeyNot($sekprodi->dosen_id)->firstOrFail();
         $this->actingAs($otherLecturer, 'dosen')
@@ -47,6 +55,8 @@ class BerkasProgramStudiTest extends TestCase
                 'berkas' => UploadedFile::fake()->create('tidak-sah.pdf', 20, 'application/pdf'),
             ])
             ->assertForbidden();
+        $this->patch(route('dosen.berkas-program-studi.periode', $berkas), ['ta_id' => $periode->ta_id])
+            ->assertForbidden();
     }
 
     public function test_student_only_sees_and_downloads_active_files_for_their_program(): void
@@ -56,11 +66,13 @@ class BerkasProgramStudiTest extends TestCase
         $program->update(['sekprodi_dosen_id' => $sekprodi->dosen_id]);
         $student = Mahasiswa::query()->where('jurusan_id', $program->jurusan_id)->firstOrFail();
         $otherStudent = Mahasiswa::query()->where('jurusan_id', '!=', $program->jurusan_id)->firstOrFail();
+        $periode = TahunAkademik::query()->oldest('ta_id')->firstOrFail();
         Storage::disk('private')->put('berkas-program-studi/form-sidang.pdf', '%PDF-1.4 test');
         $berkas = BerkasProgramStudi::create([
             'jurusan_id' => $program->jurusan_id,
             'uploaded_by_dosen_id' => $sekprodi->dosen_id,
             'judul' => 'Form Daftar Sidang Prodi',
+            'ta_id' => $periode->ta_id,
             'target' => 'mahasiswa',
             'nama_file' => 'form-sidang.pdf',
             'path' => 'berkas-program-studi/form-sidang.pdf',
@@ -74,6 +86,10 @@ class BerkasProgramStudiTest extends TestCase
             ->assertOk()
             ->assertSee('Form Daftar Sidang Prodi');
         $this->get(route('mahasiswa.berkas-program-studi.download', $berkas))->assertOk();
+        $this->get(route('mahasiswa.berkas-program-studi.index', ['periode' => $periode->ta_id]))
+            ->assertOk()->assertSee('Form Daftar Sidang Prodi');
+        $this->get(route('mahasiswa.berkas-program-studi.index', ['periode' => 'umum']))
+            ->assertOk()->assertDontSee('Form Daftar Sidang Prodi');
 
         $this->actingAs($otherStudent, 'mahasiswa')
             ->get(route('mahasiswa.berkas-program-studi.index'))
@@ -88,6 +104,7 @@ class BerkasProgramStudiTest extends TestCase
                 'id' => $berkas->id,
                 'judul' => 'Form Daftar Sidang Prodi',
                 'tersedia' => true,
+                'ta_id' => $periode->ta_id,
             ]);
         $this->get('/api/v1/mahasiswa/berkas-program-studi/'.$berkas->id.'/file')->assertOk();
 

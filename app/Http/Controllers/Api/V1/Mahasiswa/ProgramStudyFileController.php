@@ -19,6 +19,7 @@ class ProgramStudyFileController extends Controller
         $mahasiswa = $request->user();
 
         $files = BerkasProgramStudi::query()
+            ->with('tahunAkademik')
             ->where('jurusan_id', $mahasiswa->jurusan_id)
             ->where('aktif', true)
             ->whereIn('target', ['mahasiswa', 'semua'])
@@ -28,6 +29,8 @@ class ProgramStudyFileController extends Controller
                 'id' => (int) $file->id,
                 'judul' => $file->judul,
                 'deskripsi' => $file->deskripsi,
+                'ta_id' => $file->ta_id,
+                'tahun_akademik' => $file->label_periode,
                 'nama_file' => $file->nama_file,
                 'mime_type' => $file->mime_type,
                 'ukuran' => (int) $file->ukuran,

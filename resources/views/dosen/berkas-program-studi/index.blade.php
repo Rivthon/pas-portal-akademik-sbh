@@ -42,7 +42,7 @@
             <form action="{{ route('dosen.berkas-program-studi.store') }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="row g-3">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label class="form-label fw-semibold">Program Studi</label>
                         <select name="jurusan_id" class="form-select" required>
                             @foreach ($managedPrograms as $program)
@@ -50,12 +50,21 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label class="form-label fw-semibold">Ditujukan Untuk</label>
                         <select name="target" class="form-select" required>
                             <option value="mahasiswa" @selected(old('target') === 'mahasiswa')>Mahasiswa</option>
                             <option value="dosen" @selected(old('target') === 'dosen')>Dosen</option>
                             <option value="semua" @selected(old('target', 'semua') === 'semua')>Mahasiswa & Dosen</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="ta-berkas-baru" class="form-label fw-semibold">Tahun Akademik Dokumen</label>
+                        <select id="ta-berkas-baru" name="ta_id" class="form-select">
+                            <option value="">Umum</option>
+                            @foreach ($tahunAkademik as $ta)
+                                <option value="{{ $ta->ta_id }}" @selected((string) old('ta_id') === (string) $ta->ta_id)>{{ $ta->nama }} — {{ $ta->semester }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-md-7">
@@ -81,6 +90,8 @@
 </div>
 @endif
 
+<x-berkas-prodi-filter-periode :tahun-akademik="$tahunAkademik" :periode="$periode" />
+
 <div class="row g-3">
 @forelse ($berkas as $item)
     @php($canManage = $managedPrograms->contains(fn ($program) => (string) $program->jurusan_id === (string) $item->jurusan_id))
@@ -95,6 +106,7 @@
                     </div>
                 </div>
                 <h5 class="fw-bold mb-1">{{ $item->judul }}</h5>
+                <div class="mb-2"><span class="badge bg-label-secondary">{{ $item->label_periode }}</span></div>
                 <small class="text-muted mb-2">{{ $item->programStudi?->nama }} · {{ number_format($item->ukuran / 1024, 0, ',', '.') }} KB</small>
                 @if ($item->deskripsi)<p class="text-muted small flex-grow-1">{{ $item->deskripsi }}</p>@else<div class="flex-grow-1"></div>@endif
                 <small class="text-muted mb-3">Diunggah {{ $item->created_at?->translatedFormat('d M Y H:i') }} oleh {{ $item->pengunggah?->nama }}</small>
@@ -109,12 +121,28 @@
                     </form>
                     @endif
                 </div>
+                @if ($canManage)
+                    <details class="mt-3">
+                        <summary class="small text-primary">Ubah kategori tahun akademik</summary>
+                        <form action="{{ route('dosen.berkas-program-studi.periode', $item) }}" method="POST" class="input-group input-group-sm mt-2">
+                            @csrf
+                            @method('PATCH')
+                            <select name="ta_id" class="form-select" aria-label="Tahun akademik dokumen {{ $item->judul }}">
+                                <option value="">Umum</option>
+                                @foreach ($tahunAkademik as $ta)
+                                    <option value="{{ $ta->ta_id }}" @selected((string) $item->ta_id === (string) $ta->ta_id)>{{ $ta->nama }} — {{ $ta->semester }}</option>
+                                @endforeach
+                            </select>
+                            <button class="btn btn-outline-primary">Simpan</button>
+                        </form>
+                    </details>
+                @endif
             </div>
         </div>
     </div>
 @empty
     <div class="col-12"><div class="card border-0 shadow-sm"><div class="card-body text-center py-5">
-        <i class="bx bx-folder-open text-muted" style="font-size:4rem"></i><h5 class="mt-2">Belum ada berkas Program Studi</h5><p class="text-muted mb-0">Berkas yang dibagikan Sekprodi akan muncul di halaman ini.</p>
+        <i class="bx bx-folder-open text-muted" style="font-size:4rem"></i><h5 class="mt-2">Tidak ada berkas pada kategori ini</h5><p class="text-muted mb-0">Pilih kategori lain atau tampilkan semua dokumen.</p>
     </div></div></div>
 @endforelse
 </div>
