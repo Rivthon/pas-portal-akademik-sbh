@@ -751,6 +751,7 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
             ->middleware(\App\Http\Middleware\EnsureWakaAkademik::class)->group(function () {
                 Route::get('/nilai/{jadwal}', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'nilaiDetail'])->name('nilai');
                 Route::get('/rps/{rps}/download', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'rps'])->name('rps');
+                Route::get('/rps/{rps}/lihat', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'lihatRps'])->name('rps.lihat');
                 Route::get('/berkas/{berkas}/download', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'berkas'])->name('berkas');
                 Route::get('/{modul?}', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'index'])
                     ->whereIn('modul', ['pengajaran', 'nilai', 'rps', 'berkas'])->name('index');

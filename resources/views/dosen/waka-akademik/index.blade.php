@@ -43,7 +43,15 @@
             </select>
         </div>
         @endif
-        <div class="col-md-2"><button class="btn btn-primary">Tampilkan</button></div>
+        <div class="col-md-8">
+            <label for="waka-search" class="form-label">Cari {{ $judul }}</label>
+            <input id="waka-search" type="search" name="search" value="{{ $search }}" maxlength="100" class="form-control"
+                placeholder="{{ match ($modul) { 'berkas' => 'Judul, nama file, atau pengunggah', 'nilai' => 'Nama, kode mata kuliah, atau dosen pengaju', default => 'Nama, kode mata kuliah, atau nama dosen' } }}">
+        </div>
+        <div class="col-md-auto">
+            <button class="btn btn-primary"><i class="bx bx-search me-1"></i>Cari</button>
+            @if($search !== '')<a class="btn btn-outline-secondary" href="{{ request()->fullUrlWithoutQuery(['search', 'page']) }}">Hapus pencarian</a>@endif
+        </div>
     </form>
 </div></div>
 
@@ -81,7 +89,14 @@
                     <td><a class="btn btn-sm btn-outline-primary" href="{{ route('dosen.waka-akademik.nilai', $item) }}">Lihat Nilai</a></td>
                 @elseif($modul === 'rps')
                     <td>{{ $item->dosen?->nama ?? '—' }}</td>
-                    <td>@if($item->file)<a class="btn btn-sm btn-outline-primary" href="{{ route('dosen.waka-akademik.rps', $item) }}">Unduh RPS</a>@else — @endif</td>
+                    <td>
+                        @if($item->file)
+                            <div class="d-flex flex-wrap gap-2">
+                                <a class="btn btn-sm btn-primary" href="{{ route('dosen.waka-akademik.rps.lihat', $item) }}" target="_blank" rel="noopener">Lihat RPS</a>
+                                <a class="btn btn-sm btn-outline-primary" href="{{ route('dosen.waka-akademik.rps', $item) }}">Unduh RPS</a>
+                            </div>
+                        @else — @endif
+                    </td>
                 @else
                     <td>{{ $item->pengunggah?->nama ?? '—' }}</td>
                     <td><a class="btn btn-sm btn-outline-primary" href="{{ route('dosen.waka-akademik.berkas', $item) }}">Unduh Berkas</a></td>
