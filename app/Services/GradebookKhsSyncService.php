@@ -10,6 +10,7 @@ use App\Models\LmsQuiz;
 use App\Models\LmsTugas;
 use App\Models\TahunAkademik;
 use App\Support\KrsClassResolver;
+use App\Support\QuizGradingRollout;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -131,7 +132,14 @@ class GradebookKhsSyncService
 
     public function isQuizPeriod(int $taId): bool
     {
-        return TahunAkademik::whereKey($taId)->where('quiz_grading_enabled', true)->exists();
+        $periode = TahunAkademik::find($taId, ['nama', 'semester', 'quiz_grading_enabled']);
+
+        return $periode !== null && QuizGradingRollout::enabled(
+            $periode->nama,
+            $periode->semester,
+            (bool) $periode->quiz_grading_enabled,
+            now('Asia/Jakarta'),
+        );
     }
 
     /**

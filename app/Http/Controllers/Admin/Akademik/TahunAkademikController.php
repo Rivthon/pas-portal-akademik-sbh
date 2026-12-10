@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Akademik;
 
 use App\Http\Controllers\Controller;
 use App\Models\TahunAkademik;
+use App\Support\QuizGradingRollout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -118,7 +119,7 @@ class TahunAkademikController extends Controller
         // Aktifkan status tahun ajaran yang dipilih
         $tahunAjaran = TahunAkademik::findOrFail($id);
         $tahunAjaran->status_ta = 1;
-        $tahunAjaran->quiz_grading_enabled = true;
+        $tahunAjaran->quiz_grading_enabled = QuizGradingRollout::eligiblePeriod($tahunAjaran->nama, $tahunAjaran->semester);
         $tahunAjaran->save();
 
         activity_log('ubah_tahun_ajaran_aktif', 'Admin mengaktifkan tahun ajaran: '.$tahunAjaran->nama);
