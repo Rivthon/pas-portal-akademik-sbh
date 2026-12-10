@@ -8,7 +8,7 @@
             <div>
                 <span class="badge bg-white text-success mb-2">{{ auth('mahasiswa')->user()->programStudi?->nama }}</span>
                 <h3 class="text-white fw-bold mb-1">Berkas Program Studi</h3>
-                <p class="text-white-50 mb-0">Unduh formulir dan dokumen resmi yang dibagikan Sekprodi untuk program studi Anda.</p>
+                <p class="text-white-50 mb-0">Unduh formulir dan dokumen resmi yang dibagikan Sekprodi atau Kaprodi untuk program studi Anda.</p>
             </div>
             <i class="bx bxs-download d-none d-md-block" style="font-size:5rem;opacity:.3"></i>
         </div>

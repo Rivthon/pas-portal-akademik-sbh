@@ -19,7 +19,7 @@ class BerkasProgramStudiTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_only_assigned_sekprodi_can_upload_and_manage_program_files(): void
+    public function test_sekprodi_can_upload_and_manage_program_files_and_regular_lecturer_cannot(): void
     {
         Storage::fake('private');
         [$program, $sekprodi] = $this->programAndLecturer();
@@ -46,7 +46,8 @@ class BerkasProgramStudiTest extends TestCase
             ->assertRedirect()->assertSessionHas('success');
         $this->assertNull($berkas->fresh()->ta_id);
 
-        $otherLecturer = Dosen::query()->whereKeyNot($sekprodi->dosen_id)->firstOrFail();
+        $otherLecturer = Dosen::query()->whereKeyNot($sekprodi->dosen_id)
+            ->whereDoesntHave('programStudiDipimpin')->whereDoesntHave('programStudiSebagaiSekprodi')->firstOrFail();
         $this->actingAs($otherLecturer, 'dosen')
             ->post(route('dosen.berkas-program-studi.store'), [
                 'jurusan_id' => $program->jurusan_id,
@@ -57,6 +58,33 @@ class BerkasProgramStudiTest extends TestCase
             ->assertForbidden();
         $this->patch(route('dosen.berkas-program-studi.periode', $berkas), ['ta_id' => $periode->ta_id])
             ->assertForbidden();
+    }
+
+    public function test_kaprodi_can_upload_only_for_their_program(): void
+    {
+        Storage::fake('private');
+        $kaprodi = Dosen::query()->whereDoesntHave('programStudiDipimpin')
+            ->whereDoesntHave('programStudiSebagaiSekprodi')->firstOrFail();
+        $program = ProgramStudi::query()->firstOrFail();
+        $other = ProgramStudi::query()->whereKeyNot($program->jurusan_id)->firstOrFail();
+        $program->update(['kaprodi_dosen_id' => $kaprodi->dosen_id]);
+
+        $this->withSession(['_token' => 'test-kaprodi-berkas'])->withHeader('X-CSRF-TOKEN', 'test-kaprodi-berkas')
+            ->actingAs($kaprodi, 'dosen');
+        $this->get(route('dosen.berkas-program-studi.index'))->assertOk()->assertSee('formBerkasProdi');
+        $payload = [
+            'judul' => 'Dokumen uji Kaprodi',
+            'target' => 'mahasiswa',
+            'berkas' => UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'),
+        ];
+        $this->postJson(route('dosen.berkas-program-studi.store'), $payload + ['jurusan_id' => $other->jurusan_id])
+            ->assertUnprocessable()->assertJsonValidationErrors('jurusan_id');
+        $this->post(route('dosen.berkas-program-studi.store'), $payload + ['jurusan_id' => $program->jurusan_id])
+            ->assertRedirect()->assertSessionHas('success');
+
+        $file = BerkasProgramStudi::where('judul', $payload['judul'])->firstOrFail();
+        $this->get(route('dosen.berkas-program-studi.index'))->assertOk()->assertSee($file->judul);
+        $this->get(route('dosen.berkas-program-studi.download', $file))->assertOk();
     }
 
     public function test_student_only_sees_and_downloads_active_files_for_their_program(): void

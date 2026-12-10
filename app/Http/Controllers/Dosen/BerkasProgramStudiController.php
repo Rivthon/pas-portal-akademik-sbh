@@ -24,6 +24,9 @@ class BerkasProgramStudiController extends Controller
         $dosen = $request->user('dosen');
         $managedPrograms = $dosen->programStudiSebagaiSekprodi()->orderBy('nama')->get();
         $managedIds = $managedPrograms->pluck('jurusan_id')->map(fn ($id) => (string) $id);
+        $ledPrograms = $dosen->programStudiDipimpin()->get();
+        $ledIds = $ledPrograms->pluck('jurusan_id');
+        $uploadPrograms = $managedPrograms->merge($ledPrograms)->sortBy('nama');
         $tahunAkademik = TahunAkademik::orderByDesc('ta_id')->get(['ta_id', 'nama', 'semester']);
         $periode = $request->validate([
             'periode' => ['nullable', Rule::in(['umum', ...$tahunAkademik->pluck('ta_id')->all()])],
@@ -31,7 +34,7 @@ class BerkasProgramStudiController extends Controller
 
         $berkas = BerkasProgramStudi::query()
             ->with(['programStudi', 'pengunggah', 'tahunAkademik'])
-            ->where(function ($query) use ($dosen, $managedIds) {
+            ->where(function ($query) use ($dosen, $managedIds, $ledIds) {
                 // Default-deny: dosen tanpa prodi dan tanpa penugasan Sekprodi tidak boleh melihat seluruh berkas.
                 $query->whereRaw('1 = 0');
 
@@ -46,20 +49,28 @@ class BerkasProgramStudiController extends Controller
                 if ($managedIds->isNotEmpty()) {
                     $query->orWhereIn('jurusan_id', $managedIds);
                 }
+
+                if ($ledIds->isNotEmpty()) {
+                    $query->orWhere(fn ($uploaded) => $uploaded
+                        ->whereIn('jurusan_id', $ledIds)
+                        ->where('uploaded_by_dosen_id', $dosen->dosen_id));
+                }
             })
             ->kategoriPeriode($periode)
             ->latest()
             ->paginate(12)->withQueryString();
 
-        return view('dosen.berkas-program-studi.index', compact('berkas', 'managedPrograms', 'tahunAkademik', 'periode'));
+        return view('dosen.berkas-program-studi.index', compact('berkas', 'managedPrograms', 'uploadPrograms', 'tahunAkademik', 'periode'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         /** @var Dosen $dosen */
         $dosen = $request->user('dosen');
-        $managedIds = $dosen->programStudiSebagaiSekprodi()->pluck('jurusan_id')->map(fn ($id) => (string) $id);
-        abort_if($managedIds->isEmpty(), 403, 'Hanya Sekprodi yang dapat mengunggah berkas.');
+        $managedIds = $dosen->programStudiSebagaiSekprodi()->pluck('jurusan_id')
+            ->merge($dosen->programStudiDipimpin()->pluck('jurusan_id'))
+            ->map(fn ($id) => (string) $id)->unique();
+        abort_if($managedIds->isEmpty(), 403, 'Hanya Sekprodi atau Kaprodi yang dapat mengunggah berkas.');
 
         $data = $request->validate([
             'jurusan_id' => ['required', Rule::in($managedIds->all())],
@@ -69,7 +80,7 @@ class BerkasProgramStudiController extends Controller
             'target' => ['required', Rule::in(['mahasiswa', 'dosen', 'semua'])],
             'berkas' => ['required', 'file', 'mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png', 'max:20480'],
         ], [
-            'jurusan_id.in' => 'Anda bukan Sekprodi pada program studi tersebut.',
+            'jurusan_id.in' => 'Anda bukan Sekprodi atau Kaprodi pada program studi tersebut.',
             'berkas.mimes' => 'Format berkas harus PDF, Word, Excel, PowerPoint, JPG, atau PNG.',
             'berkas.max' => 'Ukuran berkas maksimal 20 MB.',
         ]);
@@ -98,7 +109,7 @@ class BerkasProgramStudiController extends Controller
             throw $exception;
         }
 
-        activity_log('unggah_berkas_prodi', 'Sekprodi mengunggah berkas: '.$data['judul']);
+        activity_log('unggah_berkas_prodi', 'Pengelola prodi mengunggah berkas: '.$data['judul']);
 
         return back()->with('success', 'Berkas Program Studi berhasil diunggah.');
     }
@@ -147,8 +158,10 @@ class BerkasProgramStudiController extends Controller
         $isAudience = (string) $dosen->jurusan_id === (string) $berkas->jurusan_id
             && $berkas->aktif
             && in_array($berkas->target, ['dosen', 'semua'], true);
+        $isKaprodiUploader = (int) $berkas->uploaded_by_dosen_id === (int) $dosen->dosen_id
+            && $dosen->programStudiDipimpin()->where('jurusan_id', $berkas->jurusan_id)->exists();
 
-        abort_unless($isManager || $isAudience, 403, 'Berkas ini bukan untuk program studi Anda.');
+        abort_unless($isManager || $isAudience || $isKaprodiUploader, 403, 'Berkas ini bukan untuk program studi Anda.');
         abort_unless(StoredUpload::exists($berkas->path), 404, 'File berkas tidak ditemukan.');
 
         activity_log('download_berkas_prodi_dosen', 'Dosen mengunduh berkas: '.$berkas->judul);

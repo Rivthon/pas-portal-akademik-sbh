@@ -8,7 +8,7 @@
             <div>
                 <span class="badge bg-white text-primary mb-2">DOKUMEN PROGRAM STUDI</span>
                 <h3 class="text-white fw-bold mb-1">Berkas Program Studi</h3>
-                <p class="text-white-50 mb-0">Unduh dokumen untuk dosen. Sekprodi dapat mengunggah dan mengelola berkas.</p>
+                <p class="text-white-50 mb-0">Unduh dokumen untuk dosen. Sekprodi dan Kaprodi dapat mengunggah berkas untuk prodi masing-masing.</p>
             </div>
             <i class="bx bxs-folder-open d-none d-md-block" style="font-size:5rem;opacity:.3"></i>
         </div>
@@ -28,12 +28,12 @@
 </div>
 @endif
 
-@if ($managedPrograms->isNotEmpty())
+@if ($uploadPrograms->isNotEmpty())
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white d-flex justify-content-between align-items-center">
         <div>
             <h5 class="fw-bold mb-1"><i class="bx bx-cloud-upload me-1 text-primary"></i>Unggah Berkas</h5>
-            <small class="text-muted">Panel ini hanya tersedia untuk dosen yang ditetapkan sebagai Sekprodi.</small>
+            <small class="text-muted">Panel ini tersedia untuk Sekprodi dan Kaprodi pada prodi yang menjadi tanggung jawabnya.</small>
         </div>
         <button class="btn btn-label-primary" type="button" data-bs-toggle="collapse" data-bs-target="#formBerkasProdi">Buka / Tutup Form</button>
     </div>
@@ -45,7 +45,7 @@
                     <div class="col-md-4">
                         <label class="form-label fw-semibold">Program Studi</label>
                         <select name="jurusan_id" class="form-select" required>
-                            @foreach ($managedPrograms as $program)
+                            @foreach ($uploadPrograms as $program)
                             <option value="{{ $program->jurusan_id }}" @selected((string) old('jurusan_id') === (string) $program->jurusan_id)>{{ $program->jenjang }} {{ $program->nama }}</option>
                             @endforeach
                         </select>
