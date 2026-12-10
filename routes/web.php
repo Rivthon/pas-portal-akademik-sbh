@@ -330,6 +330,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('logout', [LoginController::class, 'logout'])->name('logout');
     Route::middleware(['auth', \App\Http\Middleware\RestrictOperatorAccess::class])->group(function () {
         Route::get('/home', [HomeController::class, 'index'])->name('home');
+        Route::middleware('role:Super Admin|super admin')->group(function () {
+            Route::get('/waka-akademik', [\App\Http\Controllers\Admin\Akademik\WakaAccessController::class, 'index'])->name('waka-akademik.index');
+            Route::patch('/waka-akademik', [\App\Http\Controllers\Admin\Akademik\WakaAccessController::class, 'update'])->name('waka-akademik.update');
+        });
 
         Route::middleware('permission:bap-pengajaran-list')
             ->prefix('bap-pengajaran')
@@ -743,6 +747,14 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
     Route::post('logout', [LoginDosenController::class, 'logout'])->name('logout');
     Route::middleware('auth:dosen')->group(function () {
         Route::get('dashboard', [DashboardDosenController::class, 'index'])->name('dashboard');
+        Route::prefix('waka-akademik')->name('waka-akademik.')
+            ->middleware(\App\Http\Middleware\EnsureWakaAkademik::class)->group(function () {
+                Route::get('/nilai/{jadwal}', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'nilaiDetail'])->name('nilai');
+                Route::get('/rps/{rps}/download', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'rps'])->name('rps');
+                Route::get('/berkas/{berkas}/download', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'berkas'])->name('berkas');
+                Route::get('/{modul?}', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'index'])
+                    ->whereIn('modul', ['pengajaran', 'nilai', 'rps', 'berkas'])->name('index');
+            });
         Route::get('/kalender-akademik/{calendar}/file', [CalendarAkademikFileController::class, 'show'])
             ->name('calendar-akademik.file');
         Route::get('/berkas-program-studi', [DosenBerkasProgramStudiController::class, 'index'])

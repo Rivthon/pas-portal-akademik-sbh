@@ -72,6 +72,18 @@
         </li>
         @endif
 
+        @if(auth('dosen')->user()?->is_waka_akademik && Route::has('dosen.waka-akademik.index'))
+            <li class="menu-item @if(Route::is('dosen.waka-akademik.*')) active open @endif">
+                <a href="javascript:void(0);" class="menu-link menu-toggle"><i class="menu-icon bx bx-bar-chart-alt-2"></i><div>WAKA 1</div></a>
+                <ul class="menu-sub">
+                    @foreach(['pengajaran' => 'Monitoring Pengajaran', 'nilai' => 'Monitoring Nilai', 'rps' => 'RPS', 'berkas' => 'Berkas Prodi'] as $wakaModul => $wakaLabel)
+                        <li class="menu-item @if(request()->route('modul') === $wakaModul || ($wakaModul === 'nilai' && Route::is('dosen.waka-akademik.nilai'))) active @endif">
+                            <a href="{{ route('dosen.waka-akademik.index', $wakaModul) }}" class="menu-link"><div>{{ $wakaLabel }}</div></a>
+                        </li>
+                    @endforeach
+                </ul>
+            </li>
+        @endif
         @if(auth('dosen')->user()?->programStudiDipimpin()->exists())
         <li class="menu-item @if(Route::is('dosen.kaprodi.*')) active open @endif">
             <a href="javascript:void(0);" class="menu-link menu-toggle">

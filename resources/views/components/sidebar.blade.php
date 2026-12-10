@@ -425,6 +425,11 @@
             </li>
         @endcan
 
+        @if(auth()->user()?->hasAnyRole(['Super Admin', 'super admin']) && Route::has('admin.waka-akademik.index'))
+            <li class="menu-item @if(Route::is('admin.waka-akademik.*')) active @endif">
+                <a href="{{ route('admin.waka-akademik.index') }}" class="menu-link"><i class="menu-icon bx bx-user-check"></i><div>Penugasan WAKA 1</div></a>
+            </li>
+        @endif
         @canany(['tahun-ajaran-list', 'permintaan-list', 'settings-edit'])
             <li
                 class="menu-item @if(Route::is('admin.tahun-ajaran.index') || Route::is('admin.settings.edit') || Route::is('admin.helpdesk.index')) active open @endif">
