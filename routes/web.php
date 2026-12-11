@@ -131,6 +131,12 @@ Route::prefix('mahasiswa')->name('mahasiswa.')->group(function () {
         ->middleware(['login.progressive:mahasiswa', 'throttle:login-ip'])->name('mhs.login');
     Route::post('logout', [MahasiswaLoginController::class, 'logout'])->name('logout');
     Route::middleware(['auth:mahasiswa', 'mahasiswa.cuti-access'])->group(function () {
+        Route::controller(\App\Http\Controllers\Mahasiswa\PkmdController::class)->prefix('pkmd')->name('pkmd.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/peserta/{peserta}', 'show')->whereNumber('peserta')->name('peserta');
+            Route::post('/peserta/{peserta}', 'store')->whereNumber('peserta')->name('store');
+            Route::get('/kegiatan/{kegiatan}/file', 'file')->whereNumber('kegiatan')->name('file');
+        });
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('/kalender-akademik/{calendar}/file', [CalendarAkademikFileController::class, 'show'])
             ->name('calendar-akademik.file');
@@ -747,6 +753,21 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
     Route::post('logout', [LoginDosenController::class, 'logout'])->name('logout');
     Route::middleware('auth:dosen')->group(function () {
         Route::get('dashboard', [DashboardDosenController::class, 'index'])->name('dashboard');
+        Route::controller(\App\Http\Controllers\Dosen\PkmdController::class)->prefix('pkmd')->name('pkmd.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'createPeriod')->name('create');
+            Route::get('/periode/{periode}', 'period')->whereNumber('periode')->name('periode');
+            Route::get('/periode/{periode}/rekap', 'export')->whereNumber('periode')->name('export');
+            Route::post('/periode/{periode}/petugas', 'staff')->whereNumber('periode')->name('staff');
+            Route::post('/periode/{periode}/kelompok', 'group')->whereNumber('periode')->name('group');
+            Route::post('/periode/{periode}/peserta', 'enroll')->whereNumber('periode')->name('enroll');
+            Route::get('/peserta/{peserta}/penilaian', 'assessment')->whereNumber('peserta')->name('assessment');
+            Route::post('/peserta/{peserta}/penilaian', 'saveAssessment')->whereNumber('peserta')->name('save');
+            Route::post('/peserta/{peserta}/finalisasi', 'finalize')->whereNumber('peserta')->name('finalize');
+            Route::get('/peserta/{peserta}/kegiatan', 'activities')->whereNumber('peserta')->name('activities');
+            Route::patch('/kegiatan/{kegiatan}', 'review')->whereNumber('kegiatan')->name('review');
+            Route::get('/kegiatan/{kegiatan}/file', 'file')->whereNumber('kegiatan')->name('file');
+        });
         Route::prefix('waka-akademik')->name('waka-akademik.')
             ->middleware(\App\Http\Middleware\EnsureWakaAkademik::class)->group(function () {
                 Route::get('/nilai/{jadwal}', [\App\Http\Controllers\Dosen\WakaAkademikController::class, 'nilaiDetail'])->name('nilai');

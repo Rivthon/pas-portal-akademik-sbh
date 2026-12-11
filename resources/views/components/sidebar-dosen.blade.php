@@ -72,10 +72,18 @@
         </li>
         @endif
 
+        @if(Route::has('dosen.pkmd.index') && auth('dosen')->check() && \App\Http\Controllers\Dosen\PkmdController::menuAccess(auth('dosen')->user()))
+            <li class="menu-item @if(Route::is('dosen.pkmd.*')) active @endif">
+                <a href="{{ route('dosen.pkmd.index') }}" class="menu-link"><i class="menu-icon bx bx-map"></i><div>PKMD Kebidanan</div></a>
+            </li>
+        @endif
         @if(auth('dosen')->user()?->is_waka_akademik && Route::has('dosen.waka-akademik.index'))
             <li class="menu-item @if(Route::is('dosen.waka-akademik.*')) active open @endif">
                 <a href="javascript:void(0);" class="menu-link menu-toggle"><i class="menu-icon bx bx-bar-chart-alt-2"></i><div>WAKA 1</div></a>
                 <ul class="menu-sub">
+                    @if(Route::has('dosen.pkmd.index'))
+                        <li class="menu-item"><a href="{{ route('dosen.pkmd.index') }}" class="menu-link"><div>Monitoring PKMD</div></a></li>
+                    @endif
                     @foreach(['pengajaran' => 'Monitoring Pengajaran', 'nilai' => 'Monitoring Nilai', 'rps' => 'RPS', 'berkas' => 'Berkas Prodi'] as $wakaModul => $wakaLabel)
                         <li class="menu-item @if(request()->route('modul') === $wakaModul || ($wakaModul === 'nilai' && Route::is('dosen.waka-akademik.nilai'))) active @endif">
                             <a href="{{ route('dosen.waka-akademik.index', $wakaModul) }}" class="menu-link"><div>{{ $wakaLabel }}</div></a>
