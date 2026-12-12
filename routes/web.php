@@ -131,6 +131,13 @@ Route::prefix('mahasiswa')->name('mahasiswa.')->group(function () {
         ->middleware(['login.progressive:mahasiswa', 'throttle:login-ip'])->name('mhs.login');
     Route::post('logout', [MahasiswaLoginController::class, 'logout'])->name('logout');
     Route::middleware(['auth:mahasiswa', 'mahasiswa.cuti-access'])->group(function () {
+        Route::controller(\App\Http\Controllers\KknController::class)->prefix('kkn')->name('kkn.')->group(function () {
+            Route::get('/', 'mahasiswa')->name('index');
+            Route::get('/kelompok/{kelompok}', 'group')->whereNumber('kelompok')->name('group');
+            Route::post('/kelompok/{kelompok}/sejawat', 'peer')->whereNumber('kelompok')->name('peer');
+            Route::post('/kelompok/{kelompok}/kiriman', 'submit')->whereNumber('kelompok')->name('submit');
+            Route::get('/kiriman/{kiriman}/file', 'file')->whereNumber('kiriman')->name('file');
+        });
         Route::controller(\App\Http\Controllers\Mahasiswa\PkmdController::class)->prefix('pkmd')->name('pkmd.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/peserta/{peserta}', 'show')->whereNumber('peserta')->name('peserta');
@@ -336,6 +343,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('logout', [LoginController::class, 'logout'])->name('logout');
     Route::middleware(['auth', \App\Http\Middleware\RestrictOperatorAccess::class])->group(function () {
         Route::get('/home', [HomeController::class, 'index'])->name('home');
+        Route::controller(\App\Http\Controllers\KknController::class)->middleware('role:Super Admin|super admin')->group(function () {
+            Route::get('/kkn', 'admin')->name('kkn.index');
+            Route::post('/kkn', 'createPeriod')->name('kkn.createPeriod');
+        });
         Route::middleware('role:Super Admin|super admin')->group(function () {
             Route::get('/waka-akademik', [\App\Http\Controllers\Admin\Akademik\WakaAccessController::class, 'index'])->name('waka-akademik.index');
             Route::patch('/waka-akademik', [\App\Http\Controllers\Admin\Akademik\WakaAccessController::class, 'update'])->name('waka-akademik.update');
@@ -753,6 +764,16 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
     Route::post('logout', [LoginDosenController::class, 'logout'])->name('logout');
     Route::middleware('auth:dosen')->group(function () {
         Route::get('dashboard', [DashboardDosenController::class, 'index'])->name('dashboard');
+        Route::controller(\App\Http\Controllers\KknController::class)->prefix('kkn')->name('kkn.')->group(function () {
+            Route::get('/', 'dosen')->name('index');
+            Route::get('/periode/{periode}', 'period')->whereNumber('periode')->name('period');
+            Route::post('/periode/{periode}/kelompok', 'createGroup')->whereNumber('periode')->name('createGroup');
+            Route::get('/kelompok/{kelompok}', 'group')->whereNumber('kelompok')->name('group');
+            Route::post('/kelompok/{kelompok}/lokakarya', 'workshop')->whereNumber('kelompok')->name('workshop');
+            Route::post('/lokakarya/{lokakarya}/nilai', 'grade')->whereNumber('lokakarya')->name('grade');
+            Route::patch('/kiriman/{kiriman}', 'review')->whereNumber('kiriman')->name('review');
+            Route::get('/kiriman/{kiriman}/file', 'file')->whereNumber('kiriman')->name('file');
+        });
         Route::controller(\App\Http\Controllers\Dosen\PkmdController::class)->prefix('pkmd')->name('pkmd.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'createPeriod')->name('create');

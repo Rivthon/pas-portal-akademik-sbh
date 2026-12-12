@@ -430,6 +430,9 @@
                 <a href="{{ route('admin.waka-akademik.index') }}" class="menu-link"><i class="menu-icon bx bx-user-check"></i><div>Penugasan WAKA 1</div></a>
             </li>
         @endif
+        @if(auth()->user()?->hasAnyRole(['Super Admin', 'super admin']) && Route::has('admin.kkn.index'))
+            <li class="menu-item @if(Route::is('admin.kkn.*')) active @endif"><a href="{{ route('admin.kkn.index') }}" class="menu-link"><i class="menu-icon bx bx-map"></i><div>Periode KKN</div></a></li>
+        @endif
         @canany(['tahun-ajaran-list', 'permintaan-list', 'settings-edit'])
             <li
                 class="menu-item @if(Route::is('admin.tahun-ajaran.index') || Route::is('admin.settings.edit') || Route::is('admin.helpdesk.index')) active open @endif">
