@@ -1,11 +1,15 @@
+@php
+    $readOnlyOperator = \App\Support\OperatorAccess::appliesTo(auth('web')->user());
+    $canEditStudent = !$readOnlyOperator && auth('web')->user()?->can('mahasiswa-edit');
+@endphp
 <table class="table table-bordered table-striped align-middle">
     <thead class="table-primary">
         <tr>
-            @can('mahasiswa-edit')
+            @if($canEditStudent)
             <th class="text-center" style="width: 40px;">
                 <input type="checkbox" id="select-all-mahasiswa" class="form-check-input" aria-label="Pilih semua mahasiswa">
             </th>
-            @endcan
+            @endif
             <th>Avatar</th>
             <th>Nama</th>
             <th>Email</th>
@@ -20,12 +24,12 @@
     <tbody>
         @forelse ($mahasiswa as $m)
         <tr data-id="{{ $m->mahasiswa_id }}">
-            @can('mahasiswa-edit')
+            @if($canEditStudent)
             <td class="text-center">
                 <input type="checkbox" class="form-check-input mahasiswa-checkbox" value="{{ $m->mahasiswa_id }}"
                     aria-label="Pilih {{ $m->nama }}">
             </td>
-            @endcan
+            @endif
             <!-- Avatar -->
             <td class="text-center">
                 <img src="{{ $m->avatar_url }}" alt="Avatar" class="rounded-circle border"
@@ -39,7 +43,7 @@
             <td>{{ $m->nim }}</td>
             <td>{{ $m->programStudi->nama ?? '-' }}</td>
             <td class="text-center" style="min-width: 145px;">
-                @can('mahasiswa-edit')
+                @if($canEditStudent)
                 <select class="form-select form-select-sm kelas-dropdown"
                     data-previous="{{ \App\Models\Mahasiswa::normalisasiKelasUntukPenyimpanan($m->kelas) ?? '' }}">
                     <option value="pagi" @selected(\App\Models\Mahasiswa::normalisasiKelasUntukPenyimpanan($m->kelas) === 'pagi')>
@@ -51,9 +55,10 @@
                 </select>
                 @else
                 <span class="badge bg-label-info">{{ $m->label_kelas }}</span>
-                @endcan
+                @endif
             </td>
             <td class="text-center">
+                @if($canEditStudent)
                 <select name="dosen_id" class="form-select form-select-sm dosen-dropdown">
                     <option value="">Pilih Dosen</option>
                     @foreach($dosen as $d)
@@ -62,6 +67,9 @@
                     </option>
                     @endforeach
                 </select>
+                @else
+                {{ $m->dosen_id ? ($dosen->firstWhere('dosen_id', $m->dosen_id)?->nama ?? '–') : '–' }}
+                @endif
             </td>
             <!-- Status dengan Badge dan Dropdown -->
             <td class="text-center">
@@ -79,6 +87,7 @@
                     {{ ucfirst($m->status_mhs) }}
                 </span>
 
+                @if($canEditStudent)
                 <select name="status_mhs" class="form-select form-select-sm status-dropdown mt-1">
                     @foreach(['aktif', 'nonaktif', 'lulus', 'dropout', 'cuti'] as $status)
                     <option value="{{ $status }}" {{ $m->status_mhs === $status ? 'selected' : '' }}>
@@ -86,16 +95,17 @@
                     </option>
                     @endforeach
                 </select>
+                @endif
             </td>
 
             <!-- Aksi -->
             <td class="text-center">
-                @can('mahasiswa-edit')
+                @if($canEditStudent)
                 <a class="btn btn-primary btn-sm" href="{{ route('admin.mahasiswa.edit', $m->mahasiswa_id) }}"
                     data-bs-toggle="tooltip" data-bs-original-title="Edit Mahasiswa">
                     <i class="bx bx-edit"></i>
                 </a>
-                @endcan
+                @endif
 
                 @can('mahasiswa-delete')
                 <form action="{{ route('admin.mahasiswa.destroy', $m->mahasiswa_id) }}" method="POST"
@@ -135,7 +145,7 @@
         </tr>
         @empty
         <tr>
-            <td colspan="@can('mahasiswa-edit') 10 @else 9 @endcan" class="text-center text-muted">Data tidak ditemukan</td>
+            <td colspan="{{ $canEditStudent ? 10 : 9 }}" class="text-center text-muted">Data tidak ditemukan</td>
         </tr>
         @endforelse
     </tbody>

@@ -18,13 +18,19 @@ class OperatorReadOnlyTest extends TestCase
         $user = User::factory()->create();
         $user->assignRole($role);
         $role->update(['name' => 'OPERATOR']);
-        $user->givePermissionTo(['mahasiswa-list', 'kurikulum-list', 'mahasiswa-reset-password', 'kurikulum-create']);
+        $user->givePermissionTo(['mahasiswa-list', 'mahasiswa-edit', 'kurikulum-list', 'mahasiswa-reset-password', 'kurikulum-create']);
 
         $student = Mahasiswa::firstOrFail();
         $this->actingAs($user->fresh())
             ->withSession(['_token' => 'operator-test'])->withHeader('X-CSRF-TOKEN', 'operator-test');
         $this->getJson(route('admin.mahasiswa.index', ['search' => $student->nim]), ['X-Requested-With' => 'XMLHttpRequest'])
-            ->assertOk()->assertJsonStructure(['html'])->assertDontSee('Reset Password');
+            ->assertOk()->assertJsonStructure(['html'])->assertDontSee('Reset Password')
+            ->assertDontSee('status-dropdown')->assertSee($student->nim);
+        $this->get(route('admin.mahasiswa.index'))->assertOk()->assertDontSee('Terapkan Status Massal');
+        $newStatus = $student->status_mhs === 'cuti' ? 'aktif' : 'cuti';
+        $this->putJson(route('admin.mahasiswa.updateStatus', $student->mahasiswa_id), ['status_mhs' => $newStatus])->assertForbidden();
+        $this->postJson(route('admin.mahasiswa.bulkUpdateStatus'), ['status_mhs' => $newStatus])->assertForbidden();
+        $this->assertSame($student->status_mhs, $student->fresh()->status_mhs);
         $this->get(route('admin.kurikulum.index'))->assertOk()->assertDontSee('Form Tambah Multiple Mata Kuliah');
         $this->get(route('admin.kurikulum.create'))->assertForbidden();
         $this->postJson(route('admin.resetPassword', $student->mahasiswa_id))->assertForbidden();
@@ -40,8 +46,8 @@ class OperatorReadOnlyTest extends TestCase
         $url = route('admin.mahasiswa.index', ['search' => $student->nim]);
         $headers = ['X-Requested-With' => 'XMLHttpRequest'];
 
-        $this->actingAs($user)->getJson($url, $headers)->assertOk()->assertDontSee('Reset Password');
-        $user->givePermissionTo('mahasiswa-reset-password');
-        $this->actingAs($user->fresh())->getJson($url, $headers)->assertOk()->assertSee('Reset Password');
+        $this->actingAs($user)->getJson($url, $headers)->assertOk()->assertDontSee('Reset Password')->assertDontSee('status-dropdown');
+        $user->givePermissionTo(['mahasiswa-reset-password', 'mahasiswa-edit']);
+        $this->actingAs($user->fresh())->getJson($url, $headers)->assertOk()->assertSee('Reset Password')->assertSee('status-dropdown');
     }
 }

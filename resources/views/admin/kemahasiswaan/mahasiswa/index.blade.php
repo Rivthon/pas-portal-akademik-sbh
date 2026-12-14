@@ -166,7 +166,7 @@
             </div>
         </div>
 
-        @can('mahasiswa-edit')
+        @if(!\App\Support\OperatorAccess::appliesTo(auth('web')->user()) && auth('web')->user()?->can('mahasiswa-edit'))
         <div class="card border shadow-none mb-3 overflow-hidden">
             <button type="button"
                 class="card-header bg-white border-0 py-3 px-4 w-100 d-flex align-items-center justify-content-between text-start collapsed"
@@ -241,7 +241,7 @@
                 </div>
             </div>
         </div>
-        @endcan
+        @endif
 
         <!-- Tabel Hasil Pencarian -->
         <div class="table-responsive" id="table-container" style="min-height: 250px;">
