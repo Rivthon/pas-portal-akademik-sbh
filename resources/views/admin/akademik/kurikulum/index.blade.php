@@ -1,6 +1,9 @@
 @extends('layouts.master')
 @section('title', 'Mata Kuliah')
 @section('content')
+    @php
+        $canCreateKurikulum = !\App\Support\OperatorAccess::appliesTo(auth('web')->user()) && auth('web')->user()?->can('kurikulum-create');
+    @endphp
 
     <!-- Header Info -->
     <div class="card shadow-sm mb-4">
@@ -24,7 +27,7 @@
         </div>
     </div>
 
-    @can('kurikulum-create')
+    @if($canCreateKurikulum)
         <!-- TAMBAH MULTIPLE MATA KULIAH SECTION (DIRECT IN PAGE) -->
         <div class="card shadow-sm mb-4 border-top border-5 border-success">
             <div class="card-header bg-white pb-0">
@@ -120,7 +123,7 @@
                 </div>
             </div>
         </div>
-    @endcan
+    @endif
 
     <!-- LIST MATA KULIAH (FILTER & TABLE) -->
     <div class="card shadow-sm mt-4 border-top border-5 border-primary">
@@ -292,7 +295,7 @@
     </script>
 
     {{-- ==================== SCRIPT MULTIPLE INPUT DIRECT ==================== --}}
-    @can('kurikulum-create')
+    @if($canCreateKurikulum)
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 let rowIndex = 1;
@@ -556,5 +559,5 @@
                 });
             });
         </script>
-    @endcan
+    @endif
 @endsection

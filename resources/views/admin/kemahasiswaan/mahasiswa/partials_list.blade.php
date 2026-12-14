@@ -109,6 +109,7 @@
                 </form>
                 @endcan
 
+                @if(!\App\Support\OperatorAccess::appliesTo(auth('web')->user()) && auth('web')->user()?->can('mahasiswa-reset-password'))
                 <form action="{{ route('admin.resetPassword', $m->mahasiswa_id) }}" method="POST"
                     style="display:inline;" onsubmit="return confirm('Reset password mahasiswa ini?')">
                     @csrf
@@ -117,6 +118,8 @@
                         <i class="bx bx-reset"></i>
                     </button>
                 </form>
+
+                @endif
 
                 @can('mahasiswa-impersonate')
                 <form action="{{ route('admin.mahasiswa.impersonate', $m->mahasiswa_id) }}" method="POST"
