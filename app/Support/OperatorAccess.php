@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -51,6 +52,13 @@ final class OperatorAccess
         'admin.transkrip.index', 'admin.cuti.index', 'admin.cuti.attachment',
         'admin.usage-report.index', 'admin.getBerita',
     ];
+
+    public static function appliesTo(?User $user): bool
+    {
+        return $user?->getRoleNames()->contains(
+            fn (string $role): bool => strcasecmp(trim($role), self::ROLE) === 0
+        ) ?? false;
+    }
 
     public static function install(): void
     {

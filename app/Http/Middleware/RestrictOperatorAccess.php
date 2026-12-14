@@ -11,7 +11,7 @@ class RestrictOperatorAccess
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user('web')?->hasRole(OperatorAccess::ROLE)) {
+        if (OperatorAccess::appliesTo($request->user('web'))) {
             abort_unless(
                 $request->isMethodSafe() && in_array($request->route()?->getName(), OperatorAccess::READ_ROUTES, true),
                 403,
