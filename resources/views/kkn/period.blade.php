@@ -1,23 +1,32 @@
 @extends('layouts.dosen')
-@section('title', 'Periode KKN')
+@section('title', isset($editing) ? 'Edit Kelompok KKN' : 'Periode KKN')
 @section('content')
-<a href="{{ route('dosen.kkn.index') }}" class="btn btn-sm btn-outline-secondary mb-3">Kembali ke KKN</a>
-<h4>{{ $period->nama }}</h4>
+<a href="{{ isset($editing) ? route('dosen.kkn.period', $period->id) : route('dosen.kkn.index') }}" class="btn btn-sm btn-outline-secondary mb-3">{{ isset($editing) ? 'Kembali ke Periode' : 'Kembali ke KKN' }}</a>
+<h4>{{ isset($editing) ? 'Edit Kelompok: '.$editing->nama : $period->nama }}</h4>
 <p class="text-muted">{{ $period->mulai }} – {{ $period->selesai }}</p>
 @include('kkn.alerts')
 @if($manage)
-<details class="card card-body mb-3" @if($errors->any()) open @endif>
-    <summary class="fw-semibold">Buat Kelompok Campuran</summary>
-    <form id="kkn-group-form" class="row g-3 mt-1" method="POST" action="{{ route('dosen.kkn.createGroup', $period->id) }}">
+<details class="card card-body mb-3" @if(isset($editing) || $errors->any()) open @endif>
+    <summary class="fw-semibold">{{ isset($editing) ? 'Pengaturan Kelompok' : 'Buat Kelompok Campuran' }}</summary>
+    <form id="kkn-group-form" class="row g-3 mt-1" method="POST" action="{{ isset($editing) ? route('dosen.kkn.updateGroup', $editing->id) : route('dosen.kkn.createGroup', $period->id) }}">
         @csrf
-        <label class="col-md-4">Nama kelompok<input class="form-control" name="nama" maxlength="100" value="{{ old('nama') }}" required></label>
-        <label class="col-md-4">Lokasi<input class="form-control" name="lokasi" maxlength="255" value="{{ old('lokasi') }}" required></label>
+        @isset($editing)
+            @method('PATCH')
+        @endisset
+        @php
+            $chosen = array_map('strval', (array) (($membersLocked ?? false) ? $memberIds : old('anggota', $memberIds ?? [])));
+        @endphp
+        <label class="col-md-4">Nama kelompok<input class="form-control" name="nama" maxlength="100" value="{{ old('nama', $editing->nama ?? '') }}" required></label>
+        <label class="col-md-4">Lokasi<input class="form-control" name="lokasi" maxlength="255" value="{{ old('lokasi', $editing->lokasi ?? '') }}" required></label>
         <label class="col-md-4">DPL<select class="form-select" name="dpl_id" required>
             <option value="">Pilih satu DPL</option>
-            @foreach($dosenList as $dosen)<option value="{{ $dosen->dosen_id }}" @selected((string) old('dpl_id') === (string) $dosen->dosen_id)>{{ $dosen->nama }}</option>@endforeach
+            @foreach($dosenList as $dosen)<option value="{{ $dosen->dosen_id }}" @selected((string) old('dpl_id', $editing->dpl_id ?? '') === (string) $dosen->dosen_id)>{{ $dosen->nama }}</option>@endforeach
         </select></label>
         <fieldset class="col-lg-8">
             <legend class="form-label">Anggota (pilih Gizi dan Farmasi)</legend>
+            @if($membersLocked ?? false)
+                <p class="small text-muted">Susunan anggota terkunci karena kelompok sudah punya kiriman, nilai lokakarya, atau penilaian teman sejawat.</p>
+            @endif
             <div id="kkn-student-filters" class="row g-2 mb-2" hidden>
                 <label class="col-sm-7">Cari nama atau NIM
                     <input id="kkn-student-search" class="form-control" type="search" placeholder="Ketik nama atau NIM…" autocomplete="off">
@@ -34,7 +43,7 @@
                 @forelse($students as $mhs)
                     <div class="px-2 py-1" data-kkn-student data-prodi="{{ $mhs->jurusan_id }}">
                         <label class="d-flex gap-2 align-items-baseline">
-                            <input class="form-check-input flex-shrink-0" type="checkbox" name="anggota[]" value="{{ $mhs->mahasiswa_id }}" @checked(in_array((string) $mhs->mahasiswa_id, array_map('strval', (array) old('anggota', [])), true))>
+                            <input class="form-check-input flex-shrink-0" type="checkbox" name="anggota[]" value="{{ $mhs->mahasiswa_id }}" @checked(in_array((string) $mhs->mahasiswa_id, $chosen, true)) @disabled($membersLocked ?? false)>
                             <span>{{ $mhs->nim }} — {{ $mhs->nama }} <small class="text-muted">({{ (int) $mhs->jurusan_id === 13211 ? 'Gizi' : 'Farmasi' }})</small></span>
                         </label>
                     </div>
@@ -47,19 +56,26 @@
         </fieldset>
         <label class="col-lg-4">Ketua (wajib termasuk anggota)<select class="form-select" name="ketua_id" required>
             <option value="">Pilih Ketua</option>
-            @foreach($students as $mhs)<option value="{{ $mhs->mahasiswa_id }}" @selected((string) old('ketua_id') === (string) $mhs->mahasiswa_id)>{{ $mhs->nim }} — {{ $mhs->nama }}</option>@endforeach
+            @foreach($students as $mhs)<option value="{{ $mhs->mahasiswa_id }}" @selected((string) old('ketua_id', $editing->ketua_id ?? '') === (string) $mhs->mahasiswa_id)>{{ $mhs->nim }} — {{ $mhs->nama }}</option>@endforeach
         </select></label>
-        <div class="col-12"><button class="btn btn-primary">Simpan Kelompok</button></div>
+        <div class="col-12"><button class="btn btn-primary">{{ isset($editing) ? 'Simpan Perubahan' : 'Simpan Kelompok' }}</button></div>
     </form>
 </details>
 @endif
+@unless(isset($editing))
 <div class="card list-group list-group-flush">
     @forelse($groups as $group)
-        <a class="list-group-item list-group-item-action py-3" href="{{ route('dosen.kkn.group', $group->id) }}"><strong>{{ $group->nama }}</strong> · {{ $group->lokasi }}</a>
+        <div class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
+            <a href="{{ route('dosen.kkn.group', $group->id) }}"><strong>{{ $group->nama }}</strong> · {{ $group->lokasi }}</a>
+            @if($manage)
+                <a class="btn btn-sm btn-outline-primary" href="{{ route('dosen.kkn.editGroup', $group->id) }}">Edit Kelompok</a>
+            @endif
+        </div>
     @empty
         <div class="list-group-item text-muted">Belum ada kelompok yang dapat diakses.</div>
     @endforelse
 </div>
+@endunless
 @endsection
 
 @if($manage)

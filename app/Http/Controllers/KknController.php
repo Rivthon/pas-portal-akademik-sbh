@@ -109,6 +109,85 @@ class KknController extends Controller
         return back()->with('success', 'Kelompok campuran dan DPL berhasil disimpan.');
     }
 
+    public function editGroup(Request $request, int $kelompok)
+    {
+        $editing = $this->find('kkn_kelompok', $kelompok);
+        $this->requireCoordinator($request, $editing->periode_id);
+        $period = $this->find('kkn_periode', $editing->periode_id);
+        $membersLocked = $this->hasGroupActivity($kelompok);
+        $memberIds = $this->members($kelompok)->pluck('m.mahasiswa_id')->map(fn ($id) => (int) $id)->all();
+        $students = $membersLocked ? $this->members($kelompok)->get() : Mahasiswa::where(fn ($q) => $q
+            ->whereIn('mahasiswa_id', $memberIds)
+            ->orWhere(fn ($q) => $q->whereIn('jurusan_id', self::PRODI)->where('status_mhs', 'aktif')
+                ->whereNotIn('mahasiswa_id', DB::table('kkn_peserta')->where('periode_id', $period->id)->select('mahasiswa_id'))))
+            ->orderBy('nama')->get(['mahasiswa_id', 'nama', 'nim', 'jurusan_id']);
+        $dosenList = Dosen::where(fn ($q) => $q->where('dosen_id', $editing->dpl_id)
+            ->orWhere(fn ($q) => $q->whereIn('jurusan_id', self::PRODI)->where('is_waka_akademik', false)
+                ->whereNotIn('dosen_id', $this->groupExaminers($kelompok)->select('u.dosen_id'))))
+            ->orderBy('nama')->get(['dosen_id', 'nama']);
+
+        return view('kkn.period', ['manage' => true] + compact('editing', 'period', 'membersLocked', 'memberIds', 'students', 'dosenList'));
+    }
+
+    public function updateGroup(Request $request, int $kelompok)
+    {
+        $group = $this->find('kkn_kelompok', $kelompok);
+        $this->requireCoordinator($request, $group->periode_id);
+        DB::transaction(function () use ($request, $group, $kelompok) {
+            DB::table('kkn_periode')->lockForUpdate()->find($group->periode_id);
+            $current = DB::table('kkn_kelompok')->lockForUpdate()->find($kelompok);
+            $oldIds = DB::table('kkn_peserta')->where('kelompok_id', $kelompok)->pluck('mahasiswa_id')->map(fn ($id) => (int) $id)->all();
+            $locked = $this->hasGroupActivity($kelompok);
+            $data = $request->validate([
+                'nama' => ['required', 'string', 'max:100', Rule::unique('kkn_kelompok')->where('periode_id', $group->periode_id)->ignore($kelompok)],
+                'lokasi' => ['required', 'string', 'max:255'],
+                'dpl_id' => ['required', 'integer'],
+                'ketua_id' => ['required', 'integer'],
+                'anggota' => [$locked ? 'sometimes' : 'required', 'array', 'list', 'min:2', 'max:100'],
+                'anggota.*' => ['required', 'integer', 'distinct'],
+            ]);
+            $ids = isset($data['anggota']) ? array_map('intval', $data['anggota']) : $oldIds;
+            $added = array_values(array_diff($ids, $oldIds));
+            $removed = array_values(array_diff($oldIds, $ids));
+            if ($locked && ($added || $removed)) {
+                throw ValidationException::withMessages(['anggota' => 'Susunan anggota sudah terkunci karena ada aktivitas KKN. Muat ulang halaman untuk melanjutkan.']);
+            }
+            if (! in_array((int) $data['ketua_id'], $ids, true)) {
+                throw ValidationException::withMessages(['ketua_id' => 'Ketua wajib termasuk anggota kelompok.']);
+            }
+            if (($added || $removed) && (Mahasiswa::whereIn('mahasiswa_id', $ids)->whereIn('jurusan_id', self::PRODI)->distinct()->count('jurusan_id') !== 2
+                || Mahasiswa::whereIn('mahasiswa_id', $added)->whereIn('jurusan_id', self::PRODI)->where('status_mhs', 'aktif')->count() !== count($added)
+                || DB::table('kkn_peserta')->where('periode_id', $group->periode_id)->whereIn('mahasiswa_id', $added)->exists())) {
+                throw ValidationException::withMessages(['anggota' => 'Kelompok wajib berisi Gizi dan Farmasi. Anggota baru harus aktif dan belum masuk kelompok lain pada periode ini.']);
+            }
+            if ((int) $data['dpl_id'] !== (int) $current->dpl_id && (! $this->eligibleLecturers()->whereKey($data['dpl_id'])->exists()
+                || $this->groupExaminers($kelompok)->where('u.dosen_id', $data['dpl_id'])->exists())) {
+                throw ValidationException::withMessages(['dpl_id' => 'Pilih DPL yang memenuhi syarat dan bukan penguji kelompok ini.']);
+            }
+            DB::table('kkn_kelompok')->where('id', $kelompok)->update(collect($data)->except('anggota')->all());
+            if ($removed) {
+                DB::table('kkn_peserta')->where('kelompok_id', $kelompok)->whereIn('mahasiswa_id', $removed)->delete();
+            }
+            if ($added) {
+                DB::table('kkn_peserta')->insert(array_map(fn ($id) => ['periode_id' => $group->periode_id, 'kelompok_id' => $kelompok, 'mahasiswa_id' => $id], $added));
+            }
+        });
+
+        return redirect()->route('dosen.kkn.period', $group->periode_id)->with('success', 'Perubahan kelompok KKN disimpan.');
+    }
+
+    private function groupExaminers(int $kelompok)
+    {
+        return DB::table('kkn_uji as u')->join('kkn_lokakarya as l', 'l.id', '=', 'u.lokakarya_id')->where('l.kelompok_id', $kelompok);
+    }
+
+    private function hasGroupActivity(int $kelompok): bool
+    {
+        return DB::table('kkn_kiriman')->where('kelompok_id', $kelompok)->exists()
+            || DB::table('kkn_sejawat')->where('kelompok_id', $kelompok)->exists()
+            || $this->groupExaminers($kelompok)->whereNotNull('u.nilai')->exists();
+    }
+
     public function group(Request $request, int $kelompok)
     {
         $group = $this->find('kkn_kelompok', $kelompok);
@@ -159,7 +238,10 @@ class KknController extends Controller
             throw ValidationException::withMessages(['aspek' => 'Isi 1–10 aspek, satu per baris (maksimal 150 karakter per aspek).']);
         }
         DB::transaction(function () use ($kelompok, $data, $aspects) {
-            DB::table('kkn_kelompok')->lockForUpdate()->find($kelompok);
+            $current = DB::table('kkn_kelompok')->lockForUpdate()->find($kelompok);
+            if (in_array((int) $current->dpl_id, array_map('intval', $data['penguji']), true)) {
+                throw ValidationException::withMessages(['penguji' => 'DPL tidak boleh menguji kelompoknya sendiri.']);
+            }
             $workshop = DB::table('kkn_lokakarya')->where('kelompok_id', $kelompok)->where('tahap', $data['tahap'])->first();
             if ($workshop && DB::table('kkn_uji')->where('lokakarya_id', $workshop->id)->whereNotNull('nilai')->exists()) {
                 throw ValidationException::withMessages(['penguji' => 'Rubrik dan penguji terkunci setelah penilaian dimulai.']);
@@ -203,8 +285,15 @@ class KknController extends Controller
                 Rule::exists('kkn_peserta', 'mahasiswa_id')->where('kelompok_id', $kelompok)],
             'nilai' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
         ]);
-        DB::table('kkn_sejawat')->upsert([['kelompok_id' => $kelompok, 'penilai_id' => $mhs->mahasiswa_id] + $data],
-            ['kelompok_id', 'penilai_id', 'dinilai_id'], ['nilai']);
+        DB::transaction(function () use ($kelompok, $mhs, $data) {
+            DB::table('kkn_kelompok')->lockForUpdate()->find($kelompok);
+            $this->requireMember($mhs, $kelompok);
+            if (! DB::table('kkn_peserta')->where(['kelompok_id' => $kelompok, 'mahasiswa_id' => $data['dinilai_id']])->exists()) {
+                throw ValidationException::withMessages(['dinilai_id' => 'Mahasiswa ini bukan lagi anggota kelompok.']);
+            }
+            DB::table('kkn_sejawat')->upsert([['kelompok_id' => $kelompok, 'penilai_id' => $mhs->mahasiswa_id] + $data],
+                ['kelompok_id', 'penilai_id', 'dinilai_id'], ['nilai']);
+        });
 
         return back()->with('success', 'Penilaian teman sejawat disimpan.');
     }
@@ -226,10 +315,15 @@ class KknController extends Controller
         $path = $request->file('file')?->store('kkn/'.$kelompok, 'private');
         abort_if($path === false, 500, 'Berkas belum tersimpan.');
         try {
-            DB::table('kkn_kiriman')->insert(array_replace($data, [
-                'kelompok_id' => $kelompok, 'mahasiswa_id' => $mhs->mahasiswa_id,
-                'file' => $path, 'created_at' => now(), 'updated_at' => now(),
-            ]));
+            DB::transaction(function () use ($kelompok, $mhs, $data, $path) {
+                $current = DB::table('kkn_kelompok')->lockForUpdate()->find($kelompok);
+                $this->requireMember($mhs, $kelompok);
+                abort_unless($data['jenis'] === 'logbook' || (int) $current->ketua_id === (int) $mhs->mahasiswa_id, 403);
+                DB::table('kkn_kiriman')->insert(array_replace($data, [
+                    'kelompok_id' => $kelompok, 'mahasiswa_id' => $mhs->mahasiswa_id,
+                    'file' => $path, 'created_at' => now(), 'updated_at' => now(),
+                ]));
+            });
         } catch (\Throwable $error) {
             if ($path) {
                 StoredUpload::delete($path);

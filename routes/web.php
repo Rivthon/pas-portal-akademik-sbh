@@ -768,6 +768,8 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
             Route::get('/', 'dosen')->name('index');
             Route::get('/periode/{periode}', 'period')->whereNumber('periode')->name('period');
             Route::post('/periode/{periode}/kelompok', 'createGroup')->whereNumber('periode')->name('createGroup');
+            Route::get('/kelompok/{kelompok}/edit', 'editGroup')->whereNumber('kelompok')->name('editGroup');
+            Route::patch('/kelompok/{kelompok}', 'updateGroup')->whereNumber('kelompok')->name('updateGroup');
             Route::get('/kelompok/{kelompok}', 'group')->whereNumber('kelompok')->name('group');
             Route::post('/kelompok/{kelompok}/lokakarya', 'workshop')->whereNumber('kelompok')->name('workshop');
             Route::post('/lokakarya/{lokakarya}/nilai', 'grade')->whereNumber('lokakarya')->name('grade');

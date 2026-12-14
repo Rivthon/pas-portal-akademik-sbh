@@ -2,6 +2,9 @@
 @section('title', 'Kelompok KKN')
 @section('content')
 <a class="btn btn-sm btn-outline-secondary mb-3" href="{{ $mhs ? route('mahasiswa.kkn.index') : route('dosen.kkn.period', $period->id) }}">Kembali</a>
+@if($access === 'koordinator')
+    <a class="btn btn-sm btn-outline-primary mb-3" href="{{ route('dosen.kkn.editGroup', $group->id) }}">Edit Kelompok</a>
+@endif
 <h4>{{ $group->nama }}</h4>
 <p class="text-muted">{{ $period->nama }} · {{ $group->lokasi }} · DPL: {{ $dpl ?? '—' }}</p>
 @if(in_array($access, ['waka', 'kaprodi'], true))<p><span class="badge bg-label-info">Monitoring · Hanya Lihat</span></p>@endif

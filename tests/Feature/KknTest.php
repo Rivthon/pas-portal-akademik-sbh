@@ -34,11 +34,25 @@ class KknTest extends TestCase
         $this->postJson($groupUrl, $data + ['anggota' => [$member->getKey(), $outsider->getKey()]])->assertUnprocessable();
         $this->post($groupUrl, $data + ['anggota' => [$leader->getKey(), $member->getKey()]])->assertRedirect()->assertSessionHas('success');
         $group = DB::table('kkn_kelompok')->where('periode_id', $period)->value('id');
+        $edit = route('dosen.kkn.editGroup', $group);
+        $update = route('dosen.kkn.updateGroup', $group);
+        $this->get(route('dosen.kkn.period', $period))->assertOk()->assertSee('Edit Kelompok');
+        $this->get($edit)->assertOk()->assertSee('Simpan Perubahan')->assertSee($member->nim);
+        $edited = array_replace($data, ['lokasi' => 'Desa Baru', 'anggota' => [$leader->getKey(), $outsider->getKey()]]);
+        $this->patch($update, $edited)->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('kkn_peserta', ['kelompok_id' => $group, 'mahasiswa_id' => $outsider->getKey()]);
+        $this->assertDatabaseMissing('kkn_peserta', ['kelompok_id' => $group, 'mahasiswa_id' => $member->getKey()]);
+        $this->patch($update, array_replace($edited, ['anggota' => [$leader->getKey(), $member->getKey()]]))->assertRedirect()->assertSessionHas('success');
+        $this->actingAs($dpl, 'dosen')->get($edit)->assertForbidden();
+        $this->patchJson($update, $edited)->assertForbidden();
+        $this->actingAs($manager, 'dosen');
         $workshopUrl = route('dosen.kkn.workshop', $group);
         $rubric = ['tahap' => 1, 'aspek' => "Pelaksanaan\nPresentasi"];
         $this->postJson($workshopUrl, $rubric + ['penguji' => [$dpl->getKey(), $second->getKey(), $third->getKey()]])->assertUnprocessable();
         $this->post($workshopUrl, $rubric + ['penguji' => [$first->getKey(), $second->getKey(), $third->getKey()]])
             ->assertRedirect()->assertSessionHas('success');
+        $this->patchJson($update, array_replace($edited, ['dpl_id' => $first->getKey(), 'anggota' => [$leader->getKey(), $member->getKey()]]))
+            ->assertUnprocessable()->assertJsonValidationErrors('dpl_id');
         $workshop = DB::table('kkn_lokakarya')->where('kelompok_id', $group)->value('id');
         $grade = route('dosen.kkn.grade', $workshop);
         $staffView = route('dosen.kkn.group', $group);
@@ -62,5 +76,11 @@ class KknTest extends TestCase
         $this->post($submit, ['jenis' => 'logbook', 'tanggal' => now()->toDateString(), 'isi' => 'Logbook privat uji'])->assertRedirect()->assertSessionHas('success');
         $this->actingAs($member, 'mahasiswa')->get($studentView)->assertOk()->assertSee('Program kelompok uji')->assertDontSee('Logbook privat uji')->assertDontSee('92.75');
         $this->postJson($submit, ['jenis' => 'program', 'tanggal' => now()->toDateString(), 'isi' => 'Bukan ketua'])->assertForbidden();
+        $this->actingAs($manager, 'dosen')->get($edit)->assertOk()->assertSee('Susunan anggota terkunci');
+        $this->patchJson($update, $edited)->assertUnprocessable()->assertJsonValidationErrors('anggota');
+        $this->patch($update, array_replace($data, ['lokasi' => 'Lokasi Final', 'ketua_id' => $member->getKey()]))
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('kkn_kelompok', ['id' => $group, 'lokasi' => 'Lokasi Final', 'ketua_id' => $member->getKey()]);
+        $this->assertDatabaseHas('kkn_kiriman', ['kelompok_id' => $group, 'isi' => 'Program kelompok uji']);
     }
 }
