@@ -18,6 +18,9 @@
         $mine = $dosen ? $examiners->firstWhere('dosen_id', $dosen->dosen_id) : null;
         $aspects = $workshop ? json_decode($workshop->aspek, true) : [];
         $myScores = $mine?->skor ? json_decode($mine->skor, true) : [];
+        $individualRubric = $workshop ? $individual->get($workshop->id) : null;
+        $individualAspects = $individualRubric ? json_decode($individualRubric->aspek, true) : [];
+        $hasIndividualScores = $workshop && in_array($workshop->id, $lockedWorkshops, true);
     @endphp
     <details class="card card-body mb-3" open>
         <summary class="fw-semibold">Lokakarya {{ $stage }} · {{ $graded->count() }}/3 penguji selesai</summary>
@@ -29,7 +32,7 @@
         @if($dosen && $workshop)
             <small class="d-block mt-2">Penguji: {{ $examiners->pluck('nama')->join(', ') }}</small>
         @endif
-        @if($access === 'koordinator' && $graded->isEmpty())
+        @if($access === 'koordinator' && $graded->isEmpty() && !$hasIndividualScores)
             <form method="POST" action="{{ route('dosen.kkn.workshop', $group->id) }}" class="row g-2 mt-2">
                 @csrf
                 <input type="hidden" name="tahap" value="{{ $stage }}">
@@ -55,6 +58,13 @@
                 @endforeach
                 <div class="col-12"><button class="btn btn-primary">Simpan Nilai Saya</button></div>
             </form>
+        @endif
+        @if($workshop && ($access === 'koordinator' || ($individualRubric?->aktif && ($access !== 'penguji' || $mine))))
+            @include('kkn.individual', [
+                'canGradeIndividual' => $mine && $access !== 'waka' && (int) $dosen->dosen_id !== (int) $group->dpl_id,
+                'results' => $individualResults->get($workshop->id, collect())->keyBy('mahasiswa_id'),
+                'myIndividualScores' => $individualMine->get($workshop->id, collect())->keyBy('mahasiswa_id'),
+            ])
         @endif
     </details>
 @endfor

@@ -61,6 +61,27 @@ class KknTest extends TestCase
             $this->actingAs($examiner, 'dosen')->get($staffView)->assertOk()->assertSee('Simpan Nilai Saya');
             $this->post($grade, ['skor' => [79 + 5 * $i, 81 + 5 * $i]])->assertRedirect()->assertSessionHas('success');
         }
+        $settings = route('dosen.kkn.individualRubric', $workshop);
+        $individualGrade = route('dosen.kkn.gradeIndividual', $workshop);
+        $this->postJson($individualGrade, ['mahasiswa_id' => $leader->getKey(), 'skor' => [90, 90]])->assertStatus(409);
+        $this->actingAs($manager, 'dosen')->patch($settings, ['aktif' => '1', 'aspek' => "Penguasaan\nJawaban"])
+            ->assertRedirect()->assertSessionHas('success');
+        $this->actingAs($dpl, 'dosen')->postJson($individualGrade, ['mahasiswa_id' => $leader->getKey(), 'skor' => [100, 100]])->assertForbidden();
+        $this->actingAs($first, 'dosen')->postJson($individualGrade, ['mahasiswa_id' => $outsider->getKey(), 'skor' => [100, 100]])
+            ->assertUnprocessable()->assertJsonValidationErrors('mahasiswa_id');
+        foreach ([$first, $second, $third] as $i => $examiner) {
+            $this->actingAs($examiner, 'dosen')->get($staffView)->assertOk()->assertSee('Isi Nilai Individu');
+            $this->post($individualGrade, ['mahasiswa_id' => $leader->getKey(), 'skor' => [88 + $i, 92 + $i]])->assertRedirect()->assertSessionHas('success');
+            $this->post($individualGrade, ['mahasiswa_id' => $member->getKey(), 'skor' => [76, 78]])->assertRedirect()->assertSessionHas('success');
+        }
+        $this->actingAs($leader, 'mahasiswa')->get(route('mahasiswa.kkn.group', $group))->assertOk()->assertSee('91,00')->assertDontSee('77,00')->assertSee('85,00');
+        $this->actingAs($manager, 'dosen')->patchJson($settings, ['aktif' => '1', 'aspek' => 'Rubrik baru'])
+            ->assertUnprocessable()->assertJsonValidationErrors('aspek');
+        $this->patch($settings, ['aktif' => '0'])->assertRedirect()->assertSessionHas('success');
+        $this->actingAs($first, 'dosen')->get($staffView)->assertOk()->assertSee('85,00')->assertDontSee('91,00');
+        $this->assertDatabaseHas('kkn_nilai_individu', ['lokakarya_id' => $workshop, 'mahasiswa_id' => $leader->getKey(), 'nilai' => 90]);
+        $this->actingAs($manager, 'dosen')->patch($settings, ['aktif' => '1'])->assertRedirect()->assertSessionHas('success');
+        $this->get($staffView)->assertOk()->assertSee('85,00')->assertSee('91,00')->assertSee('77,00');
         $this->actingAs($waka, 'dosen')->get($staffView)->assertOk()->assertSee('85,00')
             ->assertSee('NIM: '.$leader->nim)->assertSee('NIM: '.$member->nim)->assertDontSee('Simpan Nilai Saya');
         $this->postJson($workshopUrl, [])->assertForbidden();

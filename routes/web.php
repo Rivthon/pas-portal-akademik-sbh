@@ -773,6 +773,8 @@ Route::prefix('dosen')->name('dosen.')->group(function () {
             Route::get('/kelompok/{kelompok}', 'group')->whereNumber('kelompok')->name('group');
             Route::post('/kelompok/{kelompok}/lokakarya', 'workshop')->whereNumber('kelompok')->name('workshop');
             Route::post('/lokakarya/{lokakarya}/nilai', 'grade')->whereNumber('lokakarya')->name('grade');
+            Route::patch('/lokakarya/{lokakarya}/rubrik-individu', 'individualRubric')->whereNumber('lokakarya')->name('individualRubric');
+            Route::post('/lokakarya/{lokakarya}/nilai-individu', 'gradeIndividual')->whereNumber('lokakarya')->name('gradeIndividual');
             Route::patch('/kiriman/{kiriman}', 'review')->whereNumber('kiriman')->name('review');
             Route::get('/kiriman/{kiriman}/file', 'file')->whereNumber('kiriman')->name('file');
         });

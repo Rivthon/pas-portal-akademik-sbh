@@ -185,7 +185,9 @@ class KknController extends Controller
     {
         return DB::table('kkn_kiriman')->where('kelompok_id', $kelompok)->exists()
             || DB::table('kkn_sejawat')->where('kelompok_id', $kelompok)->exists()
-            || $this->groupExaminers($kelompok)->whereNotNull('u.nilai')->exists();
+            || $this->groupExaminers($kelompok)->whereNotNull('u.nilai')->exists()
+            || DB::table('kkn_nilai_individu as n')->join('kkn_lokakarya as l', 'l.id', '=', 'n.lokakarya_id')
+                ->where('l.kelompok_id', $kelompok)->exists();
     }
 
     public function group(Request $request, int $kelompok)
@@ -201,11 +203,20 @@ class KknController extends Controller
         }
         $members = $this->members($kelompok)->get();
         $memberCount = $members->count();
+        $individualMembers = $members;
         $scopeIds = $access === 'kaprodi' ? $dosen->programStudiDipimpin()->whereIn('jurusan_id', self::PRODI)->pluck('jurusan_id')->all() : self::PRODI;
         $members = $access === 'penguji' ? collect() : $members->whereIn('jurusan_id', $scopeIds)->values();
         $lokakarya = DB::table('kkn_lokakarya')->where('kelompok_id', $kelompok)->get()->keyBy('tahap');
         $uji = DB::table('kkn_uji as u')->join('dosen as d', 'd.dosen_id', '=', 'u.dosen_id')
             ->whereIn('lokakarya_id', $lokakarya->pluck('id'))->get(['u.*', 'd.nama'])->groupBy('lokakarya_id');
+        $individualMembers = $mhs ? $individualMembers->where('mahasiswa_id', $mhs->mahasiswa_id) : $individualMembers->whereIn('jurusan_id', $scopeIds);
+        $individual = DB::table('kkn_rubrik_individu')->whereIn('lokakarya_id', $lokakarya->pluck('id'))->get()->keyBy('lokakarya_id');
+        $individualScores = DB::table('kkn_nilai_individu')->whereIn('lokakarya_id', $individual->where('aktif', true)->keys())
+            ->whereIn('mahasiswa_id', $individualMembers->pluck('mahasiswa_id'));
+        $individualResults = (clone $individualScores)->selectRaw('lokakarya_id, mahasiswa_id, AVG(nilai) AS rerata, COUNT(*) AS jumlah')
+            ->groupBy('lokakarya_id', 'mahasiswa_id')->get()->groupBy('lokakarya_id');
+        $individualMine = $dosen ? $individualScores->where('dosen_id', $dosen->dosen_id)->get()->groupBy('lokakarya_id') : collect();
+        $lockedWorkshops = DB::table('kkn_nilai_individu')->whereIn('lokakarya_id', $individual->keys())->distinct()->pluck('lokakarya_id')->all();
         $peer = in_array($access, ['koordinator', 'dpl', 'kaprodi', 'waka'], true)
             ? DB::table('kkn_sejawat')->where('kelompok_id', $kelompok)->whereIn('dinilai_id', $members->pluck('mahasiswa_id'))
                 ->selectRaw('dinilai_id, AVG(nilai) AS rerata, COUNT(*) AS jumlah')->groupBy('dinilai_id')->get()->keyBy('dinilai_id') : collect();
@@ -220,7 +231,9 @@ class KknController extends Controller
         $open = $mhs && strtolower((string) $mhs->status_mhs) === 'aktif'
             && now()->toDateString() >= $period->mulai && now()->toDateString() <= $period->selesai;
 
-        return view('kkn.group', compact('group', 'period', 'dosen', 'mhs', 'access', 'members', 'memberCount', 'lokakarya', 'uji', 'peer', 'ownPeer', 'submissions', 'dosenList', 'dpl', 'open'));
+        return view('kkn.group', compact('group', 'period', 'dosen', 'mhs', 'access', 'members', 'memberCount', 'lokakarya',
+            'uji', 'peer', 'ownPeer', 'submissions', 'dosenList', 'dpl', 'open', 'individualMembers', 'individual',
+            'individualResults', 'individualMine', 'lockedWorkshops'));
     }
 
     public function workshop(Request $request, int $kelompok)
@@ -243,7 +256,8 @@ class KknController extends Controller
                 throw ValidationException::withMessages(['penguji' => 'DPL tidak boleh menguji kelompoknya sendiri.']);
             }
             $workshop = DB::table('kkn_lokakarya')->where('kelompok_id', $kelompok)->where('tahap', $data['tahap'])->first();
-            if ($workshop && DB::table('kkn_uji')->where('lokakarya_id', $workshop->id)->whereNotNull('nilai')->exists()) {
+            if ($workshop && (DB::table('kkn_uji')->where('lokakarya_id', $workshop->id)->whereNotNull('nilai')->exists()
+                || DB::table('kkn_nilai_individu')->where('lokakarya_id', $workshop->id)->exists())) {
                 throw ValidationException::withMessages(['penguji' => 'Rubrik dan penguji terkunci setelah penilaian dimulai.']);
             }
             $key = ['kelompok_id' => $kelompok, 'tahap' => $data['tahap']];
@@ -272,6 +286,61 @@ class KknController extends Controller
         });
 
         return back()->with('success', 'Nilai lokakarya disimpan.');
+    }
+
+    public function individualRubric(Request $request, int $lokakarya)
+    {
+        $workshop = $this->find('kkn_lokakarya', $lokakarya);
+        $group = $this->find('kkn_kelompok', $workshop->kelompok_id);
+        $this->requireCoordinator($request, $group->periode_id);
+        $data = $request->validate(['aktif' => ['required', 'boolean'], 'aspek' => ['nullable', 'string', 'max:2000']]);
+        DB::transaction(function () use ($group, $lokakarya, $data) {
+            DB::table('kkn_kelompok')->lockForUpdate()->find($group->id);
+            $rubrics = DB::table('kkn_rubrik_individu');
+            $rubric = (clone $rubrics)->where('lokakarya_id', $lokakarya)->first();
+            if (! $data['aktif']) {
+                (clone $rubrics)->where('lokakarya_id', $lokakarya)->update(['aktif' => false]);
+
+                return;
+            }
+            $aspects = isset($data['aspek'])
+                ? array_values(array_filter(array_map('trim', preg_split('/\R/u', $data['aspek'])), fn ($label) => $label !== ''))
+                : ($rubric ? json_decode($rubric->aspek, true, flags: JSON_THROW_ON_ERROR) : []);
+            if (count($aspects) < 1 || count($aspects) > 10 || max(array_map('mb_strlen', $aspects)) > 150) {
+                throw ValidationException::withMessages(['aspek' => 'Isi 1–10 aspek individu, satu per baris (maksimal 150 karakter per aspek).']);
+            }
+            if ($rubric && DB::table('kkn_nilai_individu')->where('lokakarya_id', $lokakarya)->exists()
+                && $aspects !== json_decode($rubric->aspek, true, flags: JSON_THROW_ON_ERROR)) {
+                throw ValidationException::withMessages(['aspek' => 'Rubrik individu terkunci karena sudah ada nilai. Anda tetap bisa menonaktifkannya.']);
+            }
+            $rubrics->updateOrInsert(['lokakarya_id' => $lokakarya], ['aktif' => true, 'aspek' => json_encode($aspects, JSON_THROW_ON_ERROR)]);
+        });
+
+        return back()->with('success', $data['aktif'] ? 'Penilaian individu diaktifkan.' : 'Penilaian individu dinonaktifkan. Nilai tersimpan tetap disimpan.');
+    }
+
+    public function gradeIndividual(Request $request, int $lokakarya)
+    {
+        $workshop = $this->find('kkn_lokakarya', $lokakarya);
+        $dosen = $request->user('dosen');
+        DB::transaction(function () use ($request, $workshop, $lokakarya, $dosen) {
+            $group = DB::table('kkn_kelompok')->lockForUpdate()->find($workshop->kelompok_id);
+            abort_unless(! $dosen->is_waka_akademik && (int) $group->dpl_id !== (int) $dosen->dosen_id
+                && DB::table('kkn_uji')->where(['lokakarya_id' => $lokakarya, 'dosen_id' => $dosen->dosen_id])->exists(), 403);
+            $rubric = DB::table('kkn_rubrik_individu')->where('lokakarya_id', $lokakarya)->where('aktif', true)->first();
+            abort_unless($rubric, 409, 'Penilaian individu belum aktif.');
+            $count = count(json_decode($rubric->aspek, true, flags: JSON_THROW_ON_ERROR));
+            $data = $request->validate([
+                'mahasiswa_id' => ['required', 'integer', Rule::exists('kkn_peserta', 'mahasiswa_id')->where('kelompok_id', $group->id)],
+                'skor' => ['required', 'array', 'list', 'size:'.$count],
+                'skor.*' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
+            ]);
+            DB::table('kkn_nilai_individu')->updateOrInsert([
+                'lokakarya_id' => $lokakarya, 'dosen_id' => $dosen->dosen_id, 'mahasiswa_id' => $data['mahasiswa_id'],
+            ], ['skor' => json_encode($data['skor'], JSON_THROW_ON_ERROR), 'nilai' => round(array_sum($data['skor']) / $count, 2)]);
+        });
+
+        return back()->with('success', 'Nilai individu disimpan.');
     }
 
     public function peer(Request $request, int $kelompok)
