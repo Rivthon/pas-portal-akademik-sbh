@@ -20,10 +20,11 @@
                             </p>
                             <!-- CTA Button -->
                             <div class="mb-3">
-                                Selamat datang di halaman Evaluasi Dosen Mengajar. Mohon untuk memilih dosen terlebih
-                                dahulu sebelum mengisi EDOM.
-                                Setelah semua selesai diisi, klik tombol submit untuk menyelesaikan pengisian EDOM.
+                                Pilih mata kuliah untuk menilai tim pengajarnya. Setiap penilaian langsung tersimpan.
                             </div>
+                            @if(session('success'))
+                                <div class="alert alert-success" role="status">{{ session('success') }}</div>
+                            @endif
                             @if ($errors->any())
                             <div class="alert alert-danger">
                                 <ul>
@@ -69,14 +70,12 @@
                         <div class="alert alert-success text-center">
                             <i class="bx bxs-check-circle"></i>
                             Terima kasih, Anda telah mengisi semua EDOM.
-                            Untuk melihat Kartu Hasil Studi (KHS) Anda, silakan konfirmasi pengisian EDOM.
+                            Status pengisian tercatat otomatis.
                         </div>
                         @else
                         <div class="alert alert-info text-center my-3">
                             <i class="bx bxs-info-circle"></i>
-                            Silakan isi EDOM untuk setiap dosen yang dipilih.
-                            Setelah semua EDOM terisi, Anda dapat mengonfirmasi pengisian untuk melihat Kartu Hasil
-                            Studi (KHS).
+                            Pilih mata kuliah. PAS akan menampilkan pengajar pertama yang belum dinilai.
                         </div>
                         @endif
 
@@ -112,6 +111,10 @@
                         @endif
                         <div class="row g-4 mb-4">
                             @forelse ($krsList as $index => $kurikulum)
+                            @php
+                                $courseTeachers = collect($kurikulum['dosen']);
+                                $courseDone = $courseTeachers->where('is_rated', true)->count();
+                            @endphp
                             <div class="col-12">
                                 <div class="card h-100 shadow-sm border border-primary">
                                     <div class="card-header bg-label-primary d-flex align-items-center justify-content-between p-3">
@@ -122,6 +125,16 @@
                                         <span class="badge bg-primary rounded-pill">#{{ $index + 1 }}</span>
                                     </div>
                                     <div class="card-body p-4">
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                                            <span>{{ $courseDone }}/{{ $courseTeachers->count() }} evaluasi selesai</span>
+                                            @if($courseDone < $courseTeachers->count())
+                                                <a class="btn btn-primary" href="{{ route('mahasiswa.edom.form', ['krs_id' => $kurikulum['krs_id'], 'ta_id' => $selectedTaId]) }}">
+                                                    {{ $courseDone ? 'Lanjutkan Evaluasi' : 'Mulai Evaluasi' }}
+                                                </a>
+                                            @elseif($courseTeachers->isNotEmpty())
+                                                <span class="badge bg-label-success">Selesai</span>
+                                            @endif
+                                        </div>
                                         <div class="row">
                                             <!-- Dosen Teori -->
                                             <div class="col-md-6 mb-4 mb-md-0">
@@ -142,13 +155,13 @@
                                                                 <i class="bx bxs-check-circle text-success fs-3 flex-shrink-0"></i>
                                                             </div>
                                                         @else
-                                                            <a href="{{ route('mahasiswa.edom.form', ['krs_id' => $kurikulum['krs_id'], 'dosen_id' => $dosen['id'], 'jenis_dosen' => $dosen['jenis_dosen'], 'jenis_kelas' => $dosen['jenis_kelas'], 'ta_id' => $selectedTaId]) }}" class="p-3 border rounded border-warning bg-label-warning d-flex justify-content-between align-items-center text-decoration-none" style="transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+                                                            <div class="p-3 border rounded border-warning bg-label-warning d-flex justify-content-between align-items-center">
                                                                 <div class="d-flex align-items-center text-warning">
                                                                     <i class="bx bx-user me-2 fs-4"></i>
                                                                     <span class="fw-bold">{{ $dosen['nama'] }}</span>
                                                                 </div>
-                                                                <span class="badge bg-warning px-3 py-2 shadow-sm flex-shrink-0"><i class="bx bx-edit-alt me-1"></i> NILAI</span>
-                                                            </a>
+                                                                <span class="badge bg-warning flex-shrink-0">Belum diisi</span>
+                                                            </div>
                                                         @endif
                                                     @endforeach
                                                     </div>
@@ -178,13 +191,13 @@
                                                                 <i class="bx bxs-check-circle text-success fs-3 flex-shrink-0"></i>
                                                             </div>
                                                         @else
-                                                            <a href="{{ route('mahasiswa.edom.form', ['krs_id' => $kurikulum['krs_id'], 'dosen_id' => $dosen['id'], 'jenis_dosen' => $dosen['jenis_dosen'], 'jenis_kelas' => $dosen['jenis_kelas'], 'ta_id' => $selectedTaId]) }}" class="p-3 border rounded border-warning bg-label-warning d-flex justify-content-between align-items-center text-decoration-none" style="transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+                                                            <div class="p-3 border rounded border-warning bg-label-warning d-flex justify-content-between align-items-center">
                                                                 <div class="d-flex align-items-center text-warning">
                                                                     <i class="bx bx-user me-2 fs-4"></i>
                                                                     <span class="fw-bold">{{ $dosen['nama'] }}</span>
                                                                 </div>
-                                                                <span class="badge bg-warning px-3 py-2 shadow-sm flex-shrink-0"><i class="bx bx-edit-alt me-1"></i> NILAI</span>
-                                                            </a>
+                                                                <span class="badge bg-warning flex-shrink-0">Belum diisi</span>
+                                                            </div>
                                                         @endif
                                                     @endforeach
                                                     </div>
@@ -208,17 +221,6 @@
                             @endforelse
                         </div>
 
-                    @if ($allFilled && ! $isHistorical && $mahasiswa->status_edom != 1 && !$krsList->isEmpty() && $totalDosen > 0)
-                    <div class="d-flex justify-content-center mt-4 mb-4">
-                        <form action="{{ route('mahasiswa.edom.konfirmasi') }}" method="POST" id="formKonfirmasiEdom">
-                            @csrf
-                            <input type="hidden" name="ta_id" value="{{ $selectedTaId }}">
-                            <button type="button" class="btn btn-success btn-lg" onclick="konfirmasiEdomSubmit()">
-                                <i class="bx bx-check-double me-2"></i>Konfirmasi Pengisian EDOM
-                            </button>
-                        </form>
-                    </div>
-                    @endif
                 </div>
             </div>
         </div>
@@ -234,30 +236,5 @@
         });
     });
 
-    function konfirmasiEdomSubmit() {
-        Swal.fire({
-            title: 'Konfirmasi EDOM?',
-            text: "Setelah dikonfirmasi, Anda akan dapat melihat Kartu Hasil Studi (KHS). Anda yakin semua data sudah benar?",
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#28a745',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Ya, Konfirmasi!',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Show loading
-                Swal.fire({
-                    title: 'Memproses...',
-                    text: 'Mohon tunggu sebentar',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
-                });
-                document.getElementById('formKonfirmasiEdom').submit();
-            }
-        });
-    }
 </script>
 @endpush

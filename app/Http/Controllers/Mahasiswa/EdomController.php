@@ -7,7 +7,6 @@ use App\Models\Dosen;
 use App\Models\Evaluasi;
 use App\Models\KhsPublication;
 use App\Models\Krs;
-use App\Models\Kurikulum;
 use App\Models\Mahasiswa;
 use App\Models\TahunAkademik;
 use App\Services\EdomCompletionService;
@@ -74,11 +73,11 @@ class EdomController extends Controller
         $existingRatings = DB::table('penilaian')
             ->where('mahasiswa_id', $mahasiswaId)
             ->whereIn('krs_id', $krsData->pluck('krs_id'))
-            ->select('dosen_id', 'kurikulum_id', 'jenis_dosen', 'jenis_kelas')
+            ->select('krs_id', 'dosen_id', 'kurikulum_id', 'jenis_dosen', 'jenis_kelas')
             ->distinct()
             ->get()
             ->mapWithKeys(fn ($row) => [
-                $this->edomKey($row->dosen_id, $row->kurikulum_id, $row->jenis_dosen, $row->jenis_kelas) => true,
+                $row->krs_id.'|'.$this->edomKey($row->dosen_id, $row->kurikulum_id, $row->jenis_dosen, $row->jenis_kelas) => true,
             ]);
 
         $krsList = $krsData->map(function ($krs) use ($existingRatings, $mahasiswa) {
@@ -93,7 +92,7 @@ class EdomController extends Controller
                     }
 
                     if ($jenisDosen === 'praktik') {
-                        return $jenisKelas === $searchKelas || $jenisKelas === '';
+                        return $jenisKelas === $searchKelas || ($searchKelas === 'reguler' && $jenisKelas === '');
                     }
 
                     return $jenisKelas === $searchKelas;
@@ -116,7 +115,7 @@ class EdomController extends Controller
                             'jenis_dosen' => $jenisDosen,
                             'jenis_kelas' => $jenisKelas,
                             'is_rated' => $existingRatings->has(
-                                $this->edomKey($dosenId, $krs->kurikulum_id, $jenisDosen, $jenisKelas)
+                                $krs->krs_id.'|'.$this->edomKey($dosenId, $krs->kurikulum_id, $jenisDosen, $jenisKelas)
                             ),
                         ];
                     })
@@ -130,6 +129,10 @@ class EdomController extends Controller
             return collect($item['dosen'])->isNotEmpty()
                 && collect($item['dosen'])->every(fn ($dosen) => $dosen['is_rated']);
         });
+        if ($allFilled && ! $isHistorical && ! $mahasiswa->status_edom
+            && app(EdomCompletionService::class)->isComplete($mahasiswa, $selectedTaId)) {
+            $mahasiswa->update(['status_edom' => 1]);
+        }
 
         activity_log(
             'akses_edom',
@@ -150,9 +153,6 @@ class EdomController extends Controller
     public function form(Request $request, $krs_id)
     {
         try {
-            $dosen_id = $request->integer('dosen_id');
-            $jenis_dosen = strtolower(trim((string) $request->input('jenis_dosen')));
-
             // Ambil data KRS berdasarkan id dengan relasi terkait
             $krs = Krs::with(['kurikulum.mataKuliah', 'kurikulum.programStudi', 'tahunAjaran'])
                 ->where('mahasiswa_id', auth('mahasiswa')->id())
@@ -164,6 +164,19 @@ class EdomController extends Controller
                 404,
                 'Data EDOM tidak sesuai dengan Tahun Akademik yang dipilih.'
             );
+
+            $mahasiswa = $request->user('mahasiswa');
+            $roster = $this->courseRoster($krs, $mahasiswa);
+            $pending = $roster->where('is_rated', false)->values();
+            $current = $request->filled('dosen_id')
+                ? $pending->first(fn ($row) => $row['id'] === $request->integer('dosen_id')
+                    && $row['jenis_dosen'] === strtolower(trim((string) $request->input('jenis_dosen'))))
+                : $pending->first();
+            if (! $current) {
+                return redirect()->route('mahasiswa.edom.index', ['ta_id' => $krs->ta_id]);
+            }
+            $dosen_id = $current['id'];
+            $jenis_dosen = $current['jenis_dosen'];
 
             // Ambil data dosen berdasarkan id
             $dosen = Dosen::findOrFail($dosen_id);
@@ -197,32 +210,6 @@ class EdomController extends Controller
             $dosen->jenis_dosen = $dosenData->jenis_dosen;
             $jenis_kelas = $this->normalizeJenisKelas($dosenData->jenis_kelas) ?? $jenis_kelas;
 
-            $existingPenilaian = DB::table('penilaian')
-                ->where('mahasiswa_id', auth('mahasiswa')->id())
-                ->where('krs_id', $krs->krs_id)
-                ->where('dosen_id', $dosen_id)
-                ->where('kurikulum_id', $kurikulum_id)
-                ->where('jenis_dosen', $jenis_dosen)
-                ->where('jenis_kelas', $jenis_kelas)
-                ->exists();
-
-            // Cek apakah mahasiswa sudah mengisi saran
-            $existingSaran = DB::table('saran')
-                ->where('mahasiswa_id', auth('mahasiswa')->id())
-                ->where('krs_id', $krs->krs_id)
-                ->where('dosen_id', $dosen_id)
-                ->where('kurikulum_id', $kurikulum_id)
-                ->where('jenis_dosen', $jenis_dosen)
-                ->where('jenis_kelas', $jenis_kelas)
-                ->exists();
-
-            if ($existingPenilaian || $existingSaran) {
-                Alert::error('Anda sudah mengisi evaluasi untuk dosen '.$dosen->nama.'. Data Anda tidak dapat diubah.');
-
-                return redirect()
-                    ->route('mahasiswa.edom.index', array_filter(['ta_id' => $request->integer('ta_id')]));
-            }
-
             // Ambil semua pertanyaan dari tabel evaluasi
             $evaluasis = Evaluasi::all();
 
@@ -233,6 +220,8 @@ class EdomController extends Controller
                 'evaluasis' => $evaluasis,
                 'jenis_dosen' => $dosenData->jenis_dosen,
                 'jenis_kelas' => $jenis_kelas,
+                'courseRoster' => $roster,
+                'hasNext' => $pending->count() > 1,
                 'title' => 'Formulir EDOM', // Judul halaman
             ]);
         } catch (ModelNotFoundException $e) {
@@ -258,6 +247,7 @@ class EdomController extends Controller
                 ->route('mahasiswa.edom.index', array_filter(['ta_id' => $request->integer('ta_id')]))
                 ->with('error', 'Data tidak valid.');
         }
+        abort_if($request->filled('ta_id') && $request->integer('ta_id') !== (int) $krs->ta_id, 404);
 
         // Ambil `kurikulum_id` dari `KRS`
         $kurikulum_id = $krs->kurikulum_id;
@@ -285,16 +275,15 @@ class EdomController extends Controller
         $jenisKelas = $this->normalizeJenisKelas($assignment->jenis_kelas) ?? $jenisKelas;
 
         // 🛡️ Proteksi duplikasi: cek apakah sudah pernah submit untuk kombinasi ini
-        $alreadySubmitted = DB::table('penilaian')
+        $existingRating = DB::table('penilaian')
             ->where('mahasiswa_id', $mahasiswaId)
             ->where('krs_id', $krs->krs_id)
             ->where('dosen_id', $dosen_id)
             ->where('kurikulum_id', $kurikulum_id)
             ->where('jenis_dosen', $jenisDosen)
-            ->where('jenis_kelas', $jenisKelas)
-            ->exists();
+            ->where('jenis_kelas', $jenisKelas);
 
-        if ($alreadySubmitted) {
+        if ($existingRating->exists()) {
             Alert::error('Error', 'Anda sudah mengisi evaluasi untuk dosen ini. Data tidak dapat diubah.');
 
             return redirect()->route('mahasiswa.edom.index', array_filter(['ta_id' => $request->integer('ta_id')]));
@@ -304,7 +293,7 @@ class EdomController extends Controller
         $validatedData = $request->validate([
             'responses' => 'required|array',
             'responses.*' => 'required|in:1,2,3,4,5',
-            'suggestion' => 'required|string|max:255',
+            'suggestion' => 'nullable|string|max:255',
         ]);
 
         $expectedEvaluationIds = Evaluasi::query()
@@ -328,6 +317,12 @@ class EdomController extends Controller
         // 🔒 Gunakan DB Transaction untuk konsistensi data
         DB::beginTransaction();
         try {
+            $mahasiswa = Mahasiswa::query()->lockForUpdate()->findOrFail($mahasiswaId);
+            if ($existingRating->exists()) {
+                DB::rollBack();
+
+                return redirect()->route('mahasiswa.edom.form', ['krs_id' => $krs->krs_id, 'ta_id' => $krs->ta_id]);
+            }
             // Batch insert semua penilaian sekaligus (1 query, bukan N query)
             $penilaianData = [];
             $now = now();
@@ -349,28 +344,26 @@ class EdomController extends Controller
 
             DB::table('penilaian')->insert($penilaianData);
 
-            // Simpan saran
-            DB::table('saran')->insert([
-                'mahasiswa_id' => $mahasiswaId,
-                'dosen_id' => $dosen_id,
-                'krs_id' => $krs_id,
-                'kurikulum_id' => $kurikulum_id,
-                'saran' => $validatedData['suggestion'],
-                'jenis_dosen' => $jenisDosen,
-                'jenis_kelas' => $jenisKelas,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            if (filled($validatedData['suggestion'] ?? null)) {
+                DB::table('saran')->insert([
+                    'mahasiswa_id' => $mahasiswaId,
+                    'dosen_id' => $dosen_id,
+                    'krs_id' => $krs_id,
+                    'kurikulum_id' => $kurikulum_id,
+                    'saran' => $validatedData['suggestion'],
+                    'jenis_dosen' => $jenisDosen,
+                    'jenis_kelas' => $jenisKelas,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            if (TahunAkademik::whereKey($krs->ta_id)->where('status_ta', 1)->exists()
+                && app(EdomCompletionService::class)->isComplete($mahasiswa, $krs->ta_id)) {
+                $mahasiswa->update(['status_edom' => 1]);
+            }
 
             DB::commit();
-
-            // Redirect ke halaman sukses
-            activity_log('submit_edom', 'Mahasiswa mengisi EDOM untuk dosen ID: '.$dosen_id);
-            Alert::toast('Berhasil mengisi EDOM.', 'success')
-                ->position('center')
-                ->autoClose(3000);
-
-            return redirect()->route('mahasiswa.edom.index', array_filter(['ta_id' => $request->integer('ta_id')]));
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error saat menyimpan EDOM:', [
@@ -385,6 +378,15 @@ class EdomController extends Controller
                 ->with('error', 'Terjadi kesalahan saat menyimpan data. Silakan coba lagi.')
                 ->withInput();
         }
+
+        activity_log('submit_edom', 'Mahasiswa mengisi EDOM untuk dosen ID: '.$dosen_id);
+        $hasNext = $this->courseRoster($krs, $mahasiswa)->contains('is_rated', false);
+
+        return $hasNext
+            ? redirect()->route('mahasiswa.edom.form', ['krs_id' => $krs->krs_id, 'ta_id' => $krs->ta_id])
+                ->with('success', 'Penilaian tersimpan. Silakan lanjut ke pengajar berikutnya.')
+            : redirect()->route('mahasiswa.edom.index', ['ta_id' => $krs->ta_id])
+                ->with('success', 'Penilaian mata kuliah ini selesai.');
     }
 
     public function konfirmasiEdom(Request $request, EdomCompletionService $edomCompletion)
@@ -456,6 +458,33 @@ class EdomController extends Controller
             'karyawan', 'reguler b' => 'karyawan',
             default => 'reguler',
         };
+    }
+
+    private function courseRoster(Krs $krs, Mahasiswa $mahasiswa)
+    {
+        $kelas = KrsClassResolver::forKrs($krs, $mahasiswa);
+        $ratings = DB::table('penilaian')->where('krs_id', $krs->krs_id)
+            ->where('mahasiswa_id', $mahasiswa->mahasiswa_id)
+            ->get(['dosen_id', 'kurikulum_id', 'jenis_dosen', 'jenis_kelas'])
+            ->mapWithKeys(fn ($row) => [$this->edomKey($row->dosen_id, $row->kurikulum_id, $row->jenis_dosen, $row->jenis_kelas) => true]);
+
+        return DB::table('dosen_mata_kuliah as a')->join('dosen as d', 'd.dosen_id', '=', 'a.dosen_id')
+            ->where('a.kurikulum_id', $krs->kurikulum_id)
+            ->where(function ($query) use ($kelas) {
+                $query->whereRaw("LOWER(COALESCE(a.jenis_kelas, '')) = ?", [$kelas]);
+                if ($kelas === 'reguler') {
+                    $query->orWhere(fn ($q) => $q->whereRaw('LOWER(a.jenis_dosen) = ?', ['praktik'])
+                        ->whereRaw("COALESCE(a.jenis_kelas, '') = ''"));
+                }
+            })
+            ->orderBy('a.jenis_dosen')->orderBy('d.nama')->orderBy('a.dosen_id')
+            ->get(['a.dosen_id', 'a.jenis_dosen', 'a.jenis_kelas', 'd.nama'])
+            ->map(fn ($row) => [
+                'id' => (int) $row->dosen_id,
+                'nama' => $row->nama,
+                'jenis_dosen' => strtolower(trim((string) $row->jenis_dosen)),
+                'is_rated' => $ratings->has($this->edomKey($row->dosen_id, $krs->kurikulum_id, $row->jenis_dosen, $row->jenis_kelas)),
+            ])->unique(fn ($row) => $row['id'].'|'.$row['jenis_dosen'])->values();
     }
 
     private function edomKey($dosenId, $kurikulumId, ?string $jenisDosen, ?string $jenisKelas): string
