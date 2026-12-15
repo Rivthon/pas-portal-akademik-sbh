@@ -116,6 +116,27 @@
                 </div>
                 @endif
 
+                @if(session('success'))
+                    <div class="alert alert-success" role="status">{{ session('success') }}</div>
+                @endif
+                @if(session('error'))
+                    <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+                @endif
+                <div class="card card-body mb-3">
+                    <h6>Tim Pengajar · {{ $courseRoster->where('is_rated', true)->count() }}/{{ $courseRoster->count() }} selesai</h6>
+                    <ul class="mb-0">
+                        @foreach($courseRoster as $pengajar)
+                            <li>{{ $pengajar['nama'] }} ({{ ucfirst($pengajar['jenis_dosen']) }})
+                                @if($pengajar['is_rated'])
+                                    <span class="badge bg-label-success">Selesai</span>
+                                @elseif($pengajar['id'] === (int) $dosen->dosen_id && $pengajar['jenis_dosen'] === strtolower($jenis_dosen))
+                                    <span class="badge bg-label-primary">Sedang diisi</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+
                 <!-- Progress Section -->
                 <div class="card mb-4 shadow-sm border-0">
                     <div class="card-body">
@@ -180,24 +201,24 @@
                     <!-- Suggestion Section -->
                     <div class="card mb-4">
                         <div class="card-body">
-                            <h6 class="mb-3"><span class="badge bg-label-primary me-2"><i class="bx bx-message-square-dots"></i></span> Saran untuk Dosen:</h6>
+                            <label for="suggestion" class="h6 mb-3">Saran untuk Dosen (opsional)</label>
                             <div class="form-group">
                                 <textarea name="suggestion" id="suggestion" class="form-control" rows="4"
                                     placeholder="Tulis saran, kritik membangun, atau apresiasi Anda di sini..."
-                                    required oninput="updateCharCount(this)">{{ old('suggestion') }}</textarea>
+                                    maxlength="255" oninput="updateCharCount(this)">{{ old('suggestion') }}</textarea>
                                 <div class="d-flex justify-content-between mt-2">
-                                    <small class="text-muted"><i class="bx bx-info-circle"></i> Minimal 10 karakter.</small>
+                                    <small class="text-muted">Boleh dikosongkan.</small>
                                     <small class="text-muted"><span id="char-count">0</span>/255</small>
                                 </div>
                             </div>
                         </div>
                         <div class="card-footer bg-transparent border-top">
-                            <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
                                 <a href="{{ route('mahasiswa.edom.index', ['ta_id' => $krs->ta_id]) }}" class="btn btn-outline-secondary">
                                     <i class="bx bx-arrow-back me-1"></i> Kembali
                                 </a>
                                 <button type="button" class="btn btn-primary" onclick="confirmSubmit()">
-                                    <i class="bx bx-send me-1"></i> Submit EDOM
+                                    <i class="bx bx-send me-1"></i> {{ $hasNext ? 'Simpan & Lanjut ke Dosen Berikutnya' : 'Simpan & Selesaikan Mata Kuliah' }}
                                 </button>
                             </div>
                         </div>
@@ -255,9 +276,6 @@
                         const y = nextCard.getBoundingClientRect().top + window.scrollY - 100; // offset for navbar
                         window.scrollTo({top: y, behavior: 'smooth'});
                     }
-                } else if (currentIndex === allCards.length - 1) {
-                    // If last card, scroll to suggestion
-                    document.getElementById('suggestion').focus();
                 }
             }, 300);
         }
@@ -274,7 +292,6 @@
 
     function confirmSubmit() {
         const checked = document.querySelectorAll('input[type="radio"]:checked').length;
-        const suggestion = document.getElementById('suggestion').value.trim();
 
         if (checked < totalQuestions) {
             Swal.fire({
@@ -292,39 +309,9 @@
             return;
         }
 
-        if (suggestion.length < 10) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Saran Terlalu Pendek',
-                text: 'Harap berikan saran minimal 10 karakter.',
-            });
-            document.getElementById('suggestion').focus();
-            return;
-        }
-
-        Swal.fire({
-            title: 'Kirim Penilaian?',
-            text: "Pastikan penilaian yang Anda berikan objektif. Data yang sudah dikirim tidak dapat diubah lagi.",
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#696cff',
-            cancelButtonColor: '#8592a3',
-            confirmButtonText: 'Ya, Kirim!',
-            cancelButtonText: 'Batal',
-            reverseButtons: true
-        }).then((result) => {
-            if (result.isConfirmed) {
-                Swal.fire({
-                    title: 'Menyimpan...',
-                    text: 'Mohon tunggu',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
-                });
-                document.getElementById('formEdom').submit();
-            }
-        });
+        const form = document.getElementById('formEdom');
+        form.querySelector('button[onclick="confirmSubmit()"]').disabled = true;
+        form.submit();
     }
 
     // Initialize on load

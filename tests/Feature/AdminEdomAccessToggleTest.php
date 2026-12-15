@@ -13,6 +13,13 @@ class AdminEdomAccessToggleTest extends TestCase
 {
     use DatabaseTransactions;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withSession(['_token' => 'edom-toggle-test'])->withHeader('X-CSRF-TOKEN', 'edom-toggle-test');
+    }
+
     public function test_admin_can_disable_and_enable_student_edom_access(): void
     {
         $admin = User::factory()->create();
@@ -25,7 +32,7 @@ class AdminEdomAccessToggleTest extends TestCase
 
         $this->assertFalse($setting->fresh()->edom_enabled);
 
-        $mahasiswa = Mahasiswa::query()->firstOrFail();
+        $mahasiswa = Mahasiswa::query()->where('status_mhs', 'aktif')->firstOrFail();
         $this->actingAs($mahasiswa, 'mahasiswa')
             ->get(route('mahasiswa.edom.index'))
             ->assertOk()
