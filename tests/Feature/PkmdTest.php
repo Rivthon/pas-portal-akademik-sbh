@@ -17,6 +17,7 @@ class PkmdTest extends TestCase
 
     public function test_pkmd_reviews_are_individual_complete_and_locked_after_finalize(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-03-01 00:00:00', 'Asia/Jakarta'));
         $users = Dosen::orderBy('dosen_id')->limit(6)->get();
         [$manager, $first, $second, $third, $speaker, $waka] = $users->all();
         $waka->forceFill(['is_waka_akademik' => true])->save();

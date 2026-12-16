@@ -15,6 +15,7 @@ class KknTest extends TestCase
 
     public function test_mixed_groups_workshop_scores_and_student_access(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-03-01 00:00:00', 'Asia/Jakarta'));
         [$manager, $dpl, $first, $second, $third, $waka] = Dosen::whereIn('jurusan_id', [13211, 48201])
             ->where('is_waka_akademik', false)->orderBy('dosen_id')->limit(6)->get()->all();
         $waka->forceFill(['is_waka_akademik' => true])->save();
