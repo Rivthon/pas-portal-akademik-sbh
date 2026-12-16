@@ -27,7 +27,7 @@
                 @foreach($quizList as $quiz)
                     <th>Quiz: {{ $quiz->judul }}<br>Maks. {{ number_format($quiz->nilai_maksimal_gradebook, 0) }}</th>
                 @endforeach
-                <th>Total<br>{{ number_format($totalMaksimal, 0) }}</th><th>%</th>
+                <th>Total<br>{{ number_format($totalMaksimal, 0) }}</th><th>Rata-rata Poin</th><th>%</th>
             </tr>
         </thead>
         <tbody>
@@ -42,13 +42,15 @@
                         @php($attemptQuiz = $data->nilai_per_quiz[$quiz->quiz_id] ?? null)
                         <td class="center">{{ $attemptQuiz?->status === 'graded' ? number_format($attemptQuiz->nilai_total, 0) : 0 }}</td>
                     @endforeach
-                    <td class="center">{{ number_format($data->nilai_diperoleh, 0) }}</td><td class="center">{{ $data->persentase }}%</td>
+                    <td class="center">{{ number_format($data->nilai_diperoleh, 0) }}</td>
+                    <td class="center">{{ $data->rata_rata_poin === null ? '–' : number_format($data->rata_rata_poin, 2, ',', '.') }}</td>
+                    <td class="center">{{ $data->persentase }}%</td>
                 </tr>
             @empty
-                <tr><td colspan="{{ $tugasList->count() + $quizList->count() + 5 }}" class="center">Belum ada mahasiswa.</td></tr>
+                <tr><td colspan="{{ $tugasList->count() + $quizList->count() + 6 }}" class="center">Belum ada mahasiswa.</td></tr>
             @endforelse
         </tbody>
-        <tfoot><tr><td colspan="{{ $tugasList->count() + $quizList->count() + 4 }}" class="left">Rata-rata kelas</td><td class="center">{{ $rataRata }}%</td></tr></tfoot>
+        <tfoot><tr><td colspan="{{ $tugasList->count() + $quizList->count() + 5 }}" class="left">Rata-rata kelas</td><td class="center">{{ $rataRata }}%</td></tr></tfoot>
     </table>
 </body>
 </html>

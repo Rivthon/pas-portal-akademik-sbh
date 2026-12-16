@@ -101,6 +101,7 @@
                                 </th>
                             @endforeach
                             <th class="text-center summary-column">Total</th>
+                            <th class="text-center summary-column">Rata-rata Poin<small class="d-block text-muted">Yang sudah dinilai</small></th>
                             <th class="text-center summary-column">Persentase</th>
                         </tr>
                     </thead>
@@ -151,6 +152,7 @@
                                     </td>
                                 @endforeach
                                 <td class="text-center fw-bold">{{ number_format($data->nilai_diperoleh, 0) }} / {{ number_format($totalMaksimal, 0) }}</td>
+                                <td class="text-center">{{ $data->rata_rata_poin === null ? '–' : number_format($data->rata_rata_poin, 2, ',', '.') }}</td>
                                 <td class="text-center">
                                     <span class="badge bg-label-{{ $data->persentase >= 75 ? 'success' : ($data->persentase >= 60 ? 'warning' : 'danger') }} fs-6">
                                         {{ $data->persentase }}%
@@ -159,7 +161,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="{{ $tugasList->count() + $quizList->count() + 4 }}" class="text-center text-muted py-5">Belum ada mahasiswa pada kelas ini.</td></tr>
+                            <tr><td colspan="{{ $tugasList->count() + $quizList->count() + 5 }}" class="text-center text-muted py-5">Belum ada mahasiswa pada kelas ini.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

@@ -169,6 +169,7 @@ class LmsDosenController extends Controller
                 'nilai_per_quiz' => $nilaiPerQuiz,
                 'nilai_diperoleh' => $nilaiDiperoleh,
                 'jumlah_dinilai' => $jumlahDinilai,
+                'rata_rata_poin' => $jumlahDinilai > 0 ? round($nilaiDiperoleh / $jumlahDinilai, 2) : null,
                 'persentase' => $totalMaksimalMahasiswa > 0
                     ? round(($nilaiDiperoleh / $totalMaksimalMahasiswa) * 100, 1)
                     : 0,

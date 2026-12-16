@@ -311,6 +311,14 @@ $isAsprak = !$isNonaktif && ($user?->asprakAssignments()->exists() ?? false);
                 <div class="fw-medium">Pedoman Akademik</div>
             </a>
         </li>
+        @if(\App\Support\FieldworkRollout::enabled() && in_array((int) auth('mahasiswa')->user()?->jurusan_id, [13211, 48201], true) && Route::has('mahasiswa.kkn.index'))
+            <li class="menu-item @if(Route::is('mahasiswa.kkn.*')) active @endif"><a href="{{ route('mahasiswa.kkn.index') }}" class="menu-link"><i class="menu-icon bx bx-map"></i><div>KKN Gizi–Farmasi</div></a></li>
+        @endif
+        @if(\App\Support\FieldworkRollout::enabled() && (int) auth('mahasiswa')->user()?->jurusan_id === 15401 && Route::has('mahasiswa.pkmd.index'))
+            <li class="menu-item @if(Route::is('mahasiswa.pkmd.*')) active @endif">
+                <a href="{{ route('mahasiswa.pkmd.index') }}" class="menu-link"><i class="menu-icon bx bx-map"></i><div>PKMD Kebidanan</div></a>
+            </li>
+        @endif
         <li class="menu-item @if(Route::is('mahasiswa.berkas-program-studi.*')) active @endif">
             <a href="{{ route('mahasiswa.berkas-program-studi.index') }}" class="menu-link">
                 <i class="menu-icon bx bxs-folder-open text-success"></i>

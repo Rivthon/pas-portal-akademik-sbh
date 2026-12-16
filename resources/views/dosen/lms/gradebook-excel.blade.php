@@ -1,10 +1,10 @@
 <table>
     <thead>
-        <tr><th colspan="{{ $tugasList->count() + $quizList->count() + 4 }}"><strong>GRADEBOOK LMS</strong></th></tr>
-        <tr><th>Mata Kuliah</th><td colspan="{{ $tugasList->count() + $quizList->count() + 3 }}">{{ $jadwal->kurikulum?->mataKuliah?->nama }}</td></tr>
-        <tr><th>Kode</th><td colspan="{{ $tugasList->count() + $quizList->count() + 3 }}">{{ $jadwal->kurikulum?->mataKuliah?->matakuliah_id }}</td></tr>
-        <tr><th>Program Studi</th><td colspan="{{ $tugasList->count() + $quizList->count() + 3 }}">{{ $jadwal->kurikulum?->programStudi?->nama }}</td></tr>
-        <tr><th>Kelas</th><td colspan="{{ $tugasList->count() + $quizList->count() + 3 }}">{{ jenis_kelas_label($jadwal->jenis_kelas ?? '-') }}</td></tr>
+        <tr><th colspan="{{ $tugasList->count() + $quizList->count() + 6 }}"><strong>GRADEBOOK LMS</strong></th></tr>
+        <tr><th>Mata Kuliah</th><td colspan="{{ $tugasList->count() + $quizList->count() + 5 }}">{{ $jadwal->kurikulum?->mataKuliah?->nama }}</td></tr>
+        <tr><th>Kode</th><td colspan="{{ $tugasList->count() + $quizList->count() + 5 }}">{{ $jadwal->kurikulum?->mataKuliah?->matakuliah_id }}</td></tr>
+        <tr><th>Program Studi</th><td colspan="{{ $tugasList->count() + $quizList->count() + 5 }}">{{ $jadwal->kurikulum?->programStudi?->nama }}</td></tr>
+        <tr><th>Kelas</th><td colspan="{{ $tugasList->count() + $quizList->count() + 5 }}">{{ jenis_kelas_label($jadwal->jenis_kelas ?? '-') }}</td></tr>
         <tr></tr>
         <tr>
             <th>No</th><th>NIM</th><th>Nama Mahasiswa</th>
@@ -14,7 +14,7 @@
             @foreach($quizList as $quiz)
                 <th>Quiz: {{ $quiz->judul }} (Maks. {{ number_format($quiz->nilai_maksimal_gradebook, 0) }})</th>
             @endforeach
-            <th>Total ({{ number_format($totalMaksimal, 0) }})</th><th>Persentase</th>
+            <th>Total ({{ number_format($totalMaksimal, 0) }})</th><th>Rata-rata Poin</th><th>Persentase</th>
         </tr>
     </thead>
     <tbody>
@@ -29,7 +29,7 @@
                     @php($attemptQuiz = $data->nilai_per_quiz[$quiz->quiz_id] ?? null)
                     <td>{{ $attemptQuiz?->status === 'graded' ? $attemptQuiz->nilai_total : 0 }}</td>
                 @endforeach
-                <td>{{ $data->nilai_diperoleh }}</td><td>{{ $data->persentase }}%</td>
+                <td>{{ $data->nilai_diperoleh }}</td><td>{{ $data->rata_rata_poin ?? '–' }}</td><td>{{ $data->persentase }}%</td>
             </tr>
         @endforeach
     </tbody>
