@@ -767,8 +767,12 @@
         // Cek jika bobot belum terisi
         if (Object.keys(bobot).length === 0) return;
 
-        const uts = parseFloat($(`input[name="uts[${mahasiswaId}]"]`).val()) || 0;
-        const uas = parseFloat($(`input[name="uas[${mahasiswaId}]"]`).val()) || 0;
+        const examScore = (exam) => {
+            const remedial = parseFloat($(`input[name="remedial_${exam}[${mahasiswaId}]"]`).val());
+            return Number.isNaN(remedial) ? (parseFloat($(`input[name="${exam}[${mahasiswaId}]"]`).val()) || 0) : remedial;
+        };
+        const uts = examScore('uts');
+        const uas = examScore('uas');
         const tugas = parseFloat($(`input[name="tugas[${mahasiswaId}]"]`).val()) || 0;
         const absensi = parseFloat($(`input[name="absensi[${mahasiswaId}]"], input[data-quiz-field="quiz[${mahasiswaId}]"]`).val()) || 0;
         const praktik = parseFloat($(`input[name="praktik[${mahasiswaId}]"]`).val()) || 0;
@@ -790,8 +794,9 @@
 // ===================================================================================
         function showTableMessage(message) {
             const tableBody = document.querySelector("#table-mahasiswa tbody");
-            const columnCount = document.querySelector("#table-mahasiswa thead th").length;
-            tableBody.innerHTML = `<tr><td colspan="${columnCount}" class="text-center">${message}</td></tr>`;
+            const columnCount = document.querySelector("#table-mahasiswa thead tr").querySelectorAll('th');
+            const totalColumns = Array.from(columnCount).reduce((total, cell) => total + cell.colSpan, 0);
+            tableBody.innerHTML = `<tr><td colspan="${totalColumns}" class="text-center">${message}</td></tr>`;
         }
 
         // ===================================================================================
@@ -888,9 +893,9 @@
             const updateTableHeader = (bobot) => {
                 $('.table-light th').eq(3).html(`UTS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.uts}%</small>`);
                 $('.table-light th').eq(4).html(`UAS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.uas}%</small>`);
-                $('.table-light th').eq(5).html(`TUGAS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.tugas}%</small>`);
-                $('.table-light th').eq(6).html(`${konfigurasiNilai.mode_quiz ? 'QUIZ' : 'ABSEN'} <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.absensi}%</small>`);
-                $('.table-light th').eq(7).html(`PRAKTIK <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.praktik}%</small>`);
+                $('#table-mahasiswa thead th').eq(7).html(`TUGAS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.tugas}%</small>`);
+                $('#table-mahasiswa thead th').eq(8).html(`${konfigurasiNilai.mode_quiz ? 'QUIZ' : 'ABSEN'} <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.absensi}%</small>`);
+                $('#table-mahasiswa thead th').eq(9).html(`PRAKTIK <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.praktik}%</small>`);
             };
 
             const renderBobotPanel = (bobot, konfigurasi) => {
@@ -977,7 +982,7 @@
                 $(panel).slideDown();
                 setTimeout(() => window.scrollTo({ top: panel.offsetTop - 70, behavior: 'smooth' }), 300);
 
-                tableBody.innerHTML = `<tr><td colspan="9" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary me-2"></span>Menarik data mahasiswa...</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="11" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary me-2"></span>Menarik data mahasiswa...</td></tr>`;
                 saveButton.style.display = "none";
                 $('#bobot-panel-container').empty();
                 konfigurasiNilai = { bobot: {}, mutu: [] }; // Reset konfigurasi
@@ -1013,6 +1018,8 @@
                                         <input type="number" step="0.01" name="uts[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.uts ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100">
                                     </td>
                                     <td><input type="number" step="0.01" name="uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.uas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
+                                    <td><input type="number" step="0.01" name="remedial_uts[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.remedial_uts ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100" aria-label="Remedial UTS"></td>
+                                    <td><input type="number" step="0.01" name="remedial_uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.remedial_uas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100" aria-label="Remedial UAS"></td>
                                     <td><input type="number" step="0.01" name="tugas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.tugas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td><input type="number" step="0.01" ${konfigurasiNilai.mode_quiz ? `data-quiz-field="quiz[${mhs.mahasiswa_id}]" title="Otomatis dari LMS. Edit untuk koreksi, kosongkan untuk kembali otomatis."` : `name="absensi[${mhs.mahasiswa_id}]"`} class="form-control form-control-sm nilai-input text-center" value="${(konfigurasiNilai.mode_quiz ? mhs.quiz : mhs.absen) ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td><input type="number" step="0.01" name="praktik[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.praktik ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>

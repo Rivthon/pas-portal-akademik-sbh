@@ -155,7 +155,7 @@ class ModulAkademikController extends Controller
                         ->orWhereRaw('LOWER(mahasiswa.kelas) != ?', ['karyawan']);
                 })
             )
-            ->select('mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.tugas', 'krs.absen', 'krs.quiz', 'krs.quiz_manual', 'krs.praktik', 'krs.jenis_kelas', 'mahasiswa.kelas')
+            ->select('mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.remedial_uts', 'krs.remedial_uas', 'krs.khs', 'krs.akhir', 'krs.tugas', 'krs.absen', 'krs.quiz', 'krs.quiz_manual', 'krs.praktik', 'krs.jenis_kelas', 'mahasiswa.kelas')
             ->distinct()
             ->orderBy('mahasiswa.nim', 'asc')
             ->get()->filter(fn ($row) => KrsClassResolver::forKrs($row, $row) === KrsClassResolver::normalize($jadwal->jenis_kelas))->values();
@@ -283,12 +283,13 @@ class ModulAkademikController extends Controller
 
     public function saveNilaiDosen(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'jadwal_id' => ['required', 'exists:jadwal,id'],
             'krs_id' => ['required', 'array', 'min:1'],
             'krs_id.*' => ['required', 'integer'],
             'quiz' => ['nullable', 'array'],
             'quiz.*' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            ...\App\Support\RemedialExamScores::rules(),
         ]);
 
         $dosen = auth('dosen')->user();
@@ -365,6 +366,7 @@ class ModulAkademikController extends Controller
                 $kelasJadwal,
                 $uts,
                 $uas,
+                $validated,
                 $tugas,
                 $absensi,
                 $quiz,
@@ -404,8 +406,9 @@ class ModulAkademikController extends Controller
                     }
 
                     // Ambil nilai input
-                    $nilaiUTS = $uts[$mahasiswaId] ?? 0;
-                    $nilaiUAS = $uas[$mahasiswaId] ?? 0;
+                    $nilaiUTS = array_key_exists($mahasiswaId, $uts) ? ($uts[$mahasiswaId] ?? 0) : $krs->uts;
+                    $nilaiUAS = array_key_exists($mahasiswaId, $uas) ? ($uas[$mahasiswaId] ?? 0) : $krs->uas;
+                    $remedial = \App\Support\RemedialExamScores::forKrs($krs, $validated);
                     $component = $components->get($krs->krs_id, []);
                     $nilaiTugas = $tugas[$mahasiswaId] ?? ($component['tugas'] ?? 0);
                     $quizManual = array_key_exists($mahasiswaId, $quiz)
@@ -418,8 +421,8 @@ class ModulAkademikController extends Controller
 
                     // Hitung nilai akhir otomatis
                     $nilaiAkhir = round(
-                        ($nilaiUTS * $bobotUTS / 100) +
-                        ($nilaiUAS * $bobotUAS / 100) +
+                        ((float) ($remedial['remedial_uts'] ?? $nilaiUTS) * $bobotUTS / 100) +
+                        ((float) ($remedial['remedial_uas'] ?? $nilaiUAS) * $bobotUAS / 100) +
                         ($nilaiTugas * $bobotTugas / 100) +
                         ($nilaiPraktik * $bobotPraktik / 100) +
                         ($nilaiAbsensi * $bobotAbsensi / 100),
@@ -433,6 +436,7 @@ class ModulAkademikController extends Controller
                     $krs->update([
                         'uts' => $nilaiUTS,
                         'uas' => $nilaiUAS,
+                        ...$remedial,
                         'akhir' => $nilaiAkhir,
                         'khs' => $nilaiKhs,
                         'tugas' => $nilaiTugas,

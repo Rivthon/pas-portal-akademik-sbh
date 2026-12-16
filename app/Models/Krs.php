@@ -41,6 +41,8 @@ class Krs extends Model
         'khs',
         'uts',
         'uas',
+        'remedial_uts',
+        'remedial_uas',
 
         'akhir',
         'tugas',
@@ -69,6 +71,8 @@ class Krs extends Model
             'khs' => 'string',
             'uts' => 'string',
             'uas' => 'string',
+            'remedial_uts' => 'decimal:2',
+            'remedial_uas' => 'decimal:2',
             'akhir' => 'string',
             'tugas' => 'string',
             'absen' => 'string',

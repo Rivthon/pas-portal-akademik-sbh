@@ -1,10 +1,10 @@
 <table>
     <thead>
         <tr>
-            <th colspan="10" style="font-size: 16pt; font-weight: bold; text-align: center;">SEKOLAH TINGGI ILMU KESEHATAN BOGOR HUSADA</th>
+            <th colspan="12" style="font-size: 16pt; font-weight: bold; text-align: center;">SEKOLAH TINGGI ILMU KESEHATAN BOGOR HUSADA</th>
         </tr>
         <tr>
-            <th colspan="10" style="text-align: center;">Laporan Nilai Matakuliah</th>
+            <th colspan="12" style="text-align: center;">Laporan Nilai Matakuliah</th>
         </tr>
         <tr><td colspan="10"></td></tr>
         <tr>
@@ -29,6 +29,8 @@
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">NIM</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">UTS ({{ $konfigurasi['bobot']['uts'] }}%)</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">UAS ({{ $konfigurasi['bobot']['uas'] }}%)</th>
+            <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Remedial UTS</th>
+            <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Remedial UAS</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Tugas ({{ $konfigurasi['bobot']['tugas'] }}%)</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">{{ !empty($konfigurasi['mode_quiz']) ? 'Quiz' : 'Absen' }} ({{ $konfigurasi['bobot']['absensi'] }}%)</th>
             <th style="font-weight: bold; text-align: center; border: 1px solid #000;">Praktik ({{ $konfigurasi['bobot']['praktik'] }}%)</th>
@@ -44,6 +46,8 @@
                 <td data-type="s" style="text-align: center; border: 1px solid #000;">{{ $mhs->nim }}</td>
                 <td style="text-align: center; border: 1px solid #000;">{{ $mhs->uts ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; border: 1px solid #000;">{{ $mhs->uas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->remedial_uts ?? '-' }}</td>
+                <td style="text-align: center; border: 1px solid #000;">{{ $mhs->remedial_uas ?? '-' }}</td>
                 <td style="text-align: center; border: 1px solid #000;">{{ $mhs->tugas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; border: 1px solid #000;">{{ (!empty($konfigurasi['mode_quiz']) ? $mhs->quiz : $mhs->absen) ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                 <td style="text-align: center; border: 1px solid #000;">{{ $mhs->praktik ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
@@ -52,7 +56,7 @@
             </tr>
         @empty
             <tr>
-                <td colspan="10" style="text-align: center;">Tidak ada data mahasiswa.</td>
+                <td colspan="12" style="text-align: center;">Tidak ada data mahasiswa.</td>
             </tr>
         @endforelse
     </tbody>

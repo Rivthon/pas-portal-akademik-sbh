@@ -129,11 +129,13 @@
                     <tr>
                         <th rowspan="2" style="width: 50px; text-align: center; vertical-align: middle;">#</th>
                         <th rowspan="2" style="text-align: center; vertical-align: middle; min-width: 250px;">Nama Mahasiswa</th>
-                        <th colspan="7" style="text-align: center;">Komponen Nilai</th>
+                        <th colspan="9" style="text-align: center;">Komponen Nilai</th>
                     </tr>
                     <tr>
                         <th style="width: 100px; text-align: center;">UTS</th>
                         <th style="width: 100px; text-align: center;">UAS</th>
+                        <th class="text-center text-nowrap" title="Menggantikan skor UTS memakai bobot UTS">Remedial UTS</th>
+                        <th class="text-center text-nowrap" title="Menggantikan skor UAS memakai bobot UAS">Remedial UAS</th>
                         <th style="width: 100px; text-align: center;">TUGAS</th>
                         <th style="width: 100px; text-align: center;">ABSEN</th>
                         <th style="width: 100px; text-align: center;">PRAKTIK</th>
@@ -143,7 +145,7 @@
                 </thead>
                 <tbody class="table-border-bottom-0">
                     <tr>
-                        <td colspan="9" class="text-center text-muted py-4">
+                        <td colspan="11" class="text-center text-muted py-4">
                             Silakan pilih kelas terlebih dahulu.
                         </td>
                     </tr>

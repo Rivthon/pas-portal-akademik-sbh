@@ -144,13 +144,15 @@
                 <th rowspan="2" width="5%">No</th>
                 <th rowspan="2" class="text-left" width="25%">Nama Mahasiswa</th>
                 <th rowspan="2" width="10%">NIM</th>
-                <th colspan="5">Komponen Nilai & Bobot</th>
+                <th colspan="7">Komponen Nilai & Bobot</th>
                 <th rowspan="2" width="8%">Nilai Akhir</th>
                 <th rowspan="2" width="8%">Huruf Mutu</th>
             </tr>
             <tr>
                 <th width="8%">UTS<br/>({{ $konfigurasi['bobot']['uts'] }}%)</th>
                 <th width="8%">UAS<br/>({{ $konfigurasi['bobot']['uas'] }}%)</th>
+                <th>Remedial UTS</th>
+                <th>Remedial UAS</th>
                 <th width="8%">Tugas<br/>({{ $konfigurasi['bobot']['tugas'] }}%)</th>
                 <th width="8%">{{ !empty($konfigurasi['mode_quiz']) ? 'Quiz' : 'Absen' }}<br/>({{ $konfigurasi['bobot']['absensi'] }}%)</th>
                 <th width="8%">Praktik<br/>({{ $konfigurasi['bobot']['praktik'] }}%)</th>
@@ -164,6 +166,8 @@
                     <td>{{ $mhs->nim }}</td>
                     <td>{{ $mhs->uts ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                     <td>{{ $mhs->uas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
+                    <td>{{ $mhs->remedial_uts ?? '-' }}</td>
+                    <td>{{ $mhs->remedial_uas ?? '-' }}</td>
                     <td>{{ $mhs->tugas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                     <td>{{ (!empty($konfigurasi['mode_quiz']) ? $mhs->quiz : $mhs->absen) ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                     <td>{{ $mhs->praktik ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
@@ -172,7 +176,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="10">Tidak ada data mahasiswa.</td>
+                    <td colspan="12">Tidak ada data mahasiswa.</td>
                 </tr>
             @endforelse
         </tbody>

@@ -401,6 +401,8 @@
                                 <th style="min-width: 180px;">Mahasiswa</th>
                                 <th class="th-komponen">UTS</th>
                                 <th class="th-komponen">UAS</th>
+                                <th class="text-nowrap">Remedial UTS</th>
+                                <th class="text-nowrap">Remedial UAS</th>
                                 <th class="th-komponen">TUGAS</th>
                                 <th class="th-komponen">ABSEN</th>
                                 <th class="th-komponen">PRAKTIK</th>
@@ -410,7 +412,7 @@
                         </thead>
                         <tbody>
                             <tr>
-                                <td colspan="9">
+                                <td colspan="11">
                                     <div class="empty-state">
                                         <div class="empty-icon"><i class="bx bx-search-alt"></i></div>
                                         <div class="empty-text">Silakan pilih mata kuliah</div>
@@ -564,7 +566,7 @@ $(document).ready(function () {
     // Utility Functions
     const showTableMessage = (message, sub) => {
         const subHtml = sub ? `<div class="empty-sub">${sub}</div>` : '';
-        tableBody.html(`<tr><td colspan="9"><div class="empty-state"><div class="empty-icon"><i class="bx bx-search-alt"></i></div><div class="empty-text">${message}</div>${subHtml}</div></td></tr>`);
+        tableBody.html(`<tr><td colspan="11"><div class="empty-state"><div class="empty-icon"><i class="bx bx-search-alt"></i></div><div class="empty-text">${message}</div>${subHtml}</div></td></tr>`);
         $('#table-info').text(message);
         $('#save-bar').hide();
     };
@@ -628,8 +630,10 @@ $(document).ready(function () {
 
     // Auto-calculate row dari Komponen Nilai
     const autoCalcRow = ($row) => {
-        const uts = parseFloat($row.find('input[name^="uts"]').val()) || 0;
-        const uas = parseFloat($row.find('input[name^="uas"]').val()) || 0;
+        const remedialUts = parseFloat($row.find('input[name^="remedial_uts["]').val());
+        const remedialUas = parseFloat($row.find('input[name^="remedial_uas["]').val());
+        const uts = Number.isNaN(remedialUts) ? (parseFloat($row.find('input[name^="uts["]').val()) || 0) : remedialUts;
+        const uas = Number.isNaN(remedialUas) ? (parseFloat($row.find('input[name^="uas["]').val()) || 0) : remedialUas;
         const tugas = parseFloat($row.find('input[name^="tugas"]').val()) || 0;
         const absensi = parseFloat($row.find('input[name^="absensi"], input[data-quiz-field]').val()) || 0;
         const praktik = parseFloat($row.find('input[name^="praktik"]').val()) || 0;
@@ -645,7 +649,8 @@ $(document).ready(function () {
         const hurufMutu = calculateGrade(parseFloat(nilaiAkhir));
 
         // Update nilai pada Input Absolute & Huruf Mutu
-        $row.find('.input-nilai-akhir').val(nilaiAkhir);
+        $row.find('.input-nilai-akhir').val(nilaiAkhir)
+            .prop('readonly', currentKonfigurasi.mode_quiz || !Number.isNaN(remedialUts) || !Number.isNaN(remedialUas));
         updateBadgeMutu($row, hurufMutu);
     };
 
@@ -852,8 +857,9 @@ $(document).ready(function () {
         tableBody.empty();
 
         $.each(students, function (index, mhs) {
-            const uts = parseFloat(mhs.uts) || 0;
-            const uas = parseFloat(mhs.uas) || 0;
+            const hasRemedial = mhs.remedial_uts != null || mhs.remedial_uas != null;
+            const uts = parseFloat(mhs.remedial_uts ?? mhs.uts) || 0;
+            const uas = parseFloat(mhs.remedial_uas ?? mhs.uas) || 0;
             const tugas = parseFloat(mhs.tugas) || 0;
             const absen = parseFloat(currentKonfigurasi.mode_quiz ? mhs.quiz : mhs.absen) || 0;
             const praktik = parseFloat(mhs.praktik) || 0;
@@ -882,13 +888,19 @@ $(document).ready(function () {
                         <td>
                             <input type="hidden" name="krs_id[${mhs.mahasiswa_id}]" value="${mhs.krs_id || ''}">
                             <input type="number" step="0.01" name="uts[${mhs.mahasiswa_id}]"
-                                class="form-control form-control-sm komponen-nilai" value="${mhs.uts || ''}"
+                                class="form-control form-control-sm komponen-nilai" value="${mhs.uts ?? ''}"
                                 min="0" max="100">
                         </td>
                         <td>
                             <input type="number" step="0.01" name="uas[${mhs.mahasiswa_id}]"
-                                class="form-control form-control-sm komponen-nilai" value="${mhs.uas || ''}"
+                                class="form-control form-control-sm komponen-nilai" value="${mhs.uas ?? ''}"
                                 min="0" max="100">
+                        </td>
+                        <td>
+                            <input type="number" step="0.01" name="remedial_uts[${mhs.mahasiswa_id}]" class="form-control form-control-sm komponen-nilai" value="${mhs.remedial_uts ?? ''}" min="0" max="100" aria-label="Remedial UTS">
+                        </td>
+                        <td>
+                            <input type="number" step="0.01" name="remedial_uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm komponen-nilai" value="${mhs.remedial_uas ?? ''}" min="0" max="100" aria-label="Remedial UAS">
                         </td>
                         <td>
                             <input type="number" step="0.01" name="tugas[${mhs.mahasiswa_id}]"
@@ -908,7 +920,7 @@ $(document).ready(function () {
                         <td class="text-center">
                             <!-- PERBAIKAN BAAK: Mengubah nilai absolut menjadi input number -->
                             <input type="number" step="0.01" name="nilai_akhir[${mhs.mahasiswa_id}]"
-                                class="form-control form-control-sm input-nilai-akhir" value="${nilaiAkhir}" ${currentKonfigurasi.mode_quiz ? 'readonly' : ''}
+                                class="form-control form-control-sm input-nilai-akhir" value="${nilaiAkhir}" ${currentKonfigurasi.mode_quiz || hasRemedial ? 'readonly' : ''}
                                 min="0" max="100">
                         </td>
                         <td class="text-center">

@@ -103,7 +103,7 @@ class InputNilaiController extends Controller
             $hasAbsen = Schema::hasColumn('krs', 'absen');
             $hasPraktik = Schema::hasColumn('krs', 'praktik');
 
-            $selectCols = ['mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.quiz'];
+            $selectCols = ['mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.remedial_uts', 'krs.remedial_uas', 'krs.khs', 'krs.akhir', 'krs.quiz'];
             if ($hasTugas) {
                 $selectCols[] = 'krs.tugas';
             }
@@ -220,7 +220,7 @@ class InputNilaiController extends Controller
             $hasAbsen = Schema::hasColumn('krs', 'absen');
             $hasPraktik = Schema::hasColumn('krs', 'praktik');
 
-            $selectCols = ['mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.khs', 'krs.akhir', 'krs.quiz'];
+            $selectCols = ['mahasiswa.mahasiswa_id', 'mahasiswa.nama', 'mahasiswa.nim', 'krs.krs_id', 'krs.uts', 'krs.uas', 'krs.remedial_uts', 'krs.remedial_uas', 'krs.khs', 'krs.akhir', 'krs.quiz'];
             if ($hasTugas) {
                 $selectCols[] = 'krs.tugas';
             }
@@ -305,7 +305,7 @@ class InputNilaiController extends Controller
      */
     public function saveNilai(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'krs_id' => ['required', 'array'],
             'krs_id.*' => ['required', 'integer', 'exists:krs,krs_id'],
             'uts' => ['nullable', 'array'],
@@ -322,6 +322,7 @@ class InputNilaiController extends Controller
             'praktik.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'nilai_akhir' => ['nullable', 'array'],
             'nilai_akhir.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            ...\App\Support\RemedialExamScores::rules(),
         ]);
 
         $uts = $request->input('uts', []);
@@ -402,8 +403,9 @@ class InputNilaiController extends Controller
                 $bobotPraktik = ($bobotCustom ? $bobotCustom->persen_praktik : null) ?? $programStudi->persen_praktik ?? 10;
 
                 // Ambil nilai input
-                $nilaiUTS = floatval($uts[$mahasiswaId] ?? 0);
-                $nilaiUAS = floatval($uas[$mahasiswaId] ?? 0);
+                $nilaiUTS = array_key_exists($mahasiswaId, $uts) ? (float) ($uts[$mahasiswaId] ?? 0) : $krs->uts;
+                $nilaiUAS = array_key_exists($mahasiswaId, $uas) ? (float) ($uas[$mahasiswaId] ?? 0) : $krs->uas;
+                $remedial = \App\Support\RemedialExamScores::forKrs($krs, $validated);
                 $nilaiTugas = floatval($tugas[$mahasiswaId] ?? $component['tugas'] ?? 0);
                 $quizManual = array_key_exists($mahasiswaId, $quiz)
                     ? ($quiz[$mahasiswaId] === '' ? null : $quiz[$mahasiswaId])
@@ -415,8 +417,8 @@ class InputNilaiController extends Controller
 
                 // Nilai hasil bobot tetap dihitung sebagai nilai bawaan.
                 $nilaiAkhirOtomatis = round(
-                    ($nilaiUTS * $bobotUTS / 100) +
-                    ($nilaiUAS * $bobotUAS / 100) +
+                    ((float) ($remedial['remedial_uts'] ?? $nilaiUTS) * $bobotUTS / 100) +
+                    ((float) ($remedial['remedial_uas'] ?? $nilaiUAS) * $bobotUAS / 100) +
                     ($nilaiTugas * $bobotTugas / 100) +
                     ($nilaiAbsensi * $bobotAbsensi / 100) +
                     ($nilaiPraktik * $bobotPraktik / 100),
@@ -425,7 +427,9 @@ class InputNilaiController extends Controller
 
                 // Jika Absolute diedit, simpan nilai manual tersebut.
                 // Pemeriksaan eksplisit diperlukan agar angka 0 tetap dianggap input yang sah.
-                $nilaiAkhirManual = $modeQuiz ? null : ($nilaiAkhirInput[$mahasiswaId] ?? null);
+                $hasRemedial = $remedial['remedial_uts'] !== null || $remedial['remedial_uas'] !== null;
+                $hadRemedial = $krs->remedial_uts !== null || $krs->remedial_uas !== null;
+                $nilaiAkhirManual = ($modeQuiz || $hasRemedial || $hadRemedial) ? null : ($nilaiAkhirInput[$mahasiswaId] ?? null);
                 $nilaiAkhir = $nilaiAkhirManual !== null && $nilaiAkhirManual !== ''
                     ? round((float) $nilaiAkhirManual, 2)
                     : $nilaiAkhirOtomatis;
@@ -437,6 +441,7 @@ class InputNilaiController extends Controller
                 $updateData = [
                     'uts' => $nilaiUTS,
                     'uas' => $nilaiUAS,
+                    ...$remedial,
                     'akhir' => $nilaiAkhir,
                     'khs' => $nilaiKhs,
                     'updated_at' => now(),
