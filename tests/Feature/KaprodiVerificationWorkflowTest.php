@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Absensi;
 use App\Models\Dosen;
 use App\Models\Jadwal;
 use App\Models\KaprodiAbsensiVerification;
@@ -19,6 +20,27 @@ use Tests\TestCase;
 class KaprodiVerificationWorkflowTest extends TestCase
 {
     use DatabaseTransactions;
+
+    public function test_attendance_detail_counts_stored_statuses(): void
+    {
+        $meeting = Pertemuan::whereHas('jadwal.programStudi')->whereHas('absensi')->firstOrFail();
+        $jadwal = $meeting->jadwal;
+        $kaprodi = Dosen::query()->firstOrFail();
+        $jadwal->programStudi->update(['kaprodi_dosen_id' => $kaprodi->dosen_id]);
+        $attendance = $meeting->absensi()->firstOrFail();
+        $meeting->absensi()->update(['status' => 'belum diabsen']);
+        Absensi::whereKey($attendance->getKey())->where('pertemuan_id', $meeting->pertemuan_id)->update(['status' => 'hadir']);
+        $unmarked = $meeting->absensi()->where('status', 'belum diabsen')->count();
+
+        $this->actingAs($kaprodi, 'dosen')->get(route('dosen.kaprodi.absensi.show', $jadwal))
+            ->assertOk()->assertSee('Belum Diabsen')
+            ->assertViewHas('pertemuan', function ($meetings) use ($meeting, $unmarked) {
+                $row = $meetings->find($meeting->pertemuan_id);
+
+                return $row && (int) $row->hadir === 1 && (int) $row->alfa === 0
+                    && (int) $row->belum_diabsen === $unmarked;
+            });
+    }
 
     public function test_only_assigned_kaprodi_can_open_verification_menu(): void
     {

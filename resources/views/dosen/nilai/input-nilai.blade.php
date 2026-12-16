@@ -133,8 +133,8 @@
                     </tr>
                     <tr>
                         <th style="width: 100px; text-align: center;">UTS</th>
-                        <th style="width: 100px; text-align: center;">UAS</th>
                         <th class="text-center text-nowrap" title="Menggantikan skor UTS memakai bobot UTS">Remedial UTS</th>
+                        <th style="width: 100px; text-align: center;">UAS</th>
                         <th class="text-center text-nowrap" title="Menggantikan skor UAS memakai bobot UAS">Remedial UAS</th>
                         <th style="width: 100px; text-align: center;">TUGAS</th>
                         <th style="width: 100px; text-align: center;">ABSEN</th>

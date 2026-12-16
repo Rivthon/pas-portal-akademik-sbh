@@ -400,8 +400,8 @@
                                 <th style="width: 50px; padding-left: 1.5rem;">#</th>
                                 <th style="min-width: 180px;">Mahasiswa</th>
                                 <th class="th-komponen">UTS</th>
-                                <th class="th-komponen">UAS</th>
                                 <th class="text-nowrap">Remedial UTS</th>
+                                <th class="th-komponen">UAS</th>
                                 <th class="text-nowrap">Remedial UAS</th>
                                 <th class="th-komponen">TUGAS</th>
                                 <th class="th-komponen">ABSEN</th>
@@ -892,12 +892,12 @@ $(document).ready(function () {
                                 min="0" max="100">
                         </td>
                         <td>
+                            <input type="number" step="0.01" name="remedial_uts[${mhs.mahasiswa_id}]" class="form-control form-control-sm komponen-nilai" value="${mhs.remedial_uts ?? ''}" min="0" max="100" aria-label="Remedial UTS">
+                        </td>
+                        <td>
                             <input type="number" step="0.01" name="uas[${mhs.mahasiswa_id}]"
                                 class="form-control form-control-sm komponen-nilai" value="${mhs.uas ?? ''}"
                                 min="0" max="100">
-                        </td>
-                        <td>
-                            <input type="number" step="0.01" name="remedial_uts[${mhs.mahasiswa_id}]" class="form-control form-control-sm komponen-nilai" value="${mhs.remedial_uts ?? ''}" min="0" max="100" aria-label="Remedial UTS">
                         </td>
                         <td>
                             <input type="number" step="0.01" name="remedial_uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm komponen-nilai" value="${mhs.remedial_uas ?? ''}" min="0" max="100" aria-label="Remedial UAS">

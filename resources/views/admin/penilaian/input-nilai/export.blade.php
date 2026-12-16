@@ -150,8 +150,8 @@
             </tr>
             <tr>
                 <th width="8%">UTS<br/>({{ $konfigurasi['bobot']['uts'] }}%)</th>
-                <th width="8%">UAS<br/>({{ $konfigurasi['bobot']['uas'] }}%)</th>
                 <th>Remedial UTS</th>
+                <th width="8%">UAS<br/>({{ $konfigurasi['bobot']['uas'] }}%)</th>
                 <th>Remedial UAS</th>
                 <th width="8%">Tugas<br/>({{ $konfigurasi['bobot']['tugas'] }}%)</th>
                 <th width="8%">{{ !empty($konfigurasi['mode_quiz']) ? 'Quiz' : 'Absen' }}<br/>({{ $konfigurasi['bobot']['absensi'] }}%)</th>
@@ -165,8 +165,8 @@
                     <td class="text-left">{{ $mhs->nama }}</td>
                     <td>{{ $mhs->nim }}</td>
                     <td>{{ $mhs->uts ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
-                    <td>{{ $mhs->uas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                     <td>{{ $mhs->remedial_uts ?? '-' }}</td>
+                    <td>{{ $mhs->uas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                     <td>{{ $mhs->remedial_uas ?? '-' }}</td>
                     <td>{{ $mhs->tugas ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>
                     <td>{{ (!empty($konfigurasi['mode_quiz']) ? $mhs->quiz : $mhs->absen) ?? (isset($konfigurasi['kelas_label']) ? '-' : '0') }}</td>

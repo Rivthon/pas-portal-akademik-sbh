@@ -206,11 +206,14 @@ class KaprodiVerificationController extends Controller
     public function absensiDetail(Jadwal $jadwal)
     {
         $this->ensureKaprodi($jadwal->jurusan_id);
-        $jadwal->load(['kurikulum.mataKuliah', 'programStudi', 'tahunAjaran', 'pertemuan.dosen']);
-        $pertemuan = $jadwal->pertemuan()->withCount([
-            'absensi as hadir' => fn ($q) => $q->where('status', 'H'), 'absensi as sakit' => fn ($q) => $q->where('status', 'S'),
-            'absensi as izin' => fn ($q) => $q->where('status', 'I'), 'absensi as alfa' => fn ($q) => $q->whereIn('status', ['A', 'T']),
-        ])->orderBy('tanggal_pertemuan')->get();
+        $jadwal->load(['kurikulum.mataKuliah', 'programStudi', 'tahunAjaran']);
+        $pertemuan = $jadwal->pertemuan()->with('dosen')->withCount([
+            'absensi as hadir' => fn ($q) => $q->where('status', 'hadir'),
+            'absensi as sakit' => fn ($q) => $q->where('status', 'sakit'),
+            'absensi as izin' => fn ($q) => $q->where('status', 'izin'),
+            'absensi as alfa' => fn ($q) => $q->where('status', 'tidak hadir'),
+            'absensi as belum_diabsen' => fn ($q) => $q->where('status', 'belum diabsen'),
+        ])->orderBy('tanggal_pertemuan')->orderBy('pertemuan_id')->get();
         $verification = KaprodiAbsensiVerification::where('jadwal_id', $jadwal->id)->first();
 
         return view('dosen.kaprodi.absensi-detail', compact('jadwal', 'pertemuan', 'verification'));

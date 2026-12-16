@@ -891,8 +891,8 @@
             });
 
             const updateTableHeader = (bobot) => {
-                $('.table-light th').eq(3).html(`UTS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.uts}%</small>`);
-                $('.table-light th').eq(4).html(`UAS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.uas}%</small>`);
+                $('#table-mahasiswa thead th').eq(3).html(`UTS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.uts}%</small>`);
+                $('#table-mahasiswa thead th').eq(5).html(`UAS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.uas}%</small>`);
                 $('#table-mahasiswa thead th').eq(7).html(`TUGAS <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.tugas}%</small>`);
                 $('#table-mahasiswa thead th').eq(8).html(`${konfigurasiNilai.mode_quiz ? 'QUIZ' : 'ABSEN'} <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.absensi}%</small>`);
                 $('#table-mahasiswa thead th').eq(9).html(`PRAKTIK <br><small class="text-muted badge bg-label-secondary mx-auto mt-1">${bobot.praktik}%</small>`);
@@ -1017,8 +1017,8 @@
                                         <input type="hidden" name="krs_id[${mhs.mahasiswa_id}]" value="${mhs.krs_id ?? ''}">
                                         <input type="number" step="0.01" name="uts[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.uts ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100">
                                     </td>
-                                    <td><input type="number" step="0.01" name="uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.uas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td><input type="number" step="0.01" name="remedial_uts[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.remedial_uts ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100" aria-label="Remedial UTS"></td>
+                                    <td><input type="number" step="0.01" name="uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.uas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td><input type="number" step="0.01" name="remedial_uas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.remedial_uas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100" aria-label="Remedial UAS"></td>
                                     <td><input type="number" step="0.01" name="tugas[${mhs.mahasiswa_id}]" class="form-control form-control-sm nilai-input text-center" value="${mhs.tugas ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
                                     <td><input type="number" step="0.01" ${konfigurasiNilai.mode_quiz ? `data-quiz-field="quiz[${mhs.mahasiswa_id}]" title="Otomatis dari LMS. Edit untuk koreksi, kosongkan untuk kembali otomatis."` : `name="absensi[${mhs.mahasiswa_id}]"`} class="form-control form-control-sm nilai-input text-center" value="${(konfigurasiNilai.mode_quiz ? mhs.quiz : mhs.absen) ?? ''}" data-id="${mhs.mahasiswa_id}" min="0" max="100"></td>
